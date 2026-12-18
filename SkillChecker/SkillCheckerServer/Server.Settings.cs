@@ -210,32 +210,5 @@ namespace SkillCheckerServer
                 }
             }
         }
-
-        public void SetSchedule(string testName, string timeStr)
-        {
-            lock (_stateLock)
-            {
-                if (TimeOnly.TryParse(timeStr, out TimeOnly time))
-                {
-                    DateTime scheduled = DateTime.Today.Add(time.ToTimeSpan());
-                    if (scheduled < DateTime.Now) scheduled = scheduled.AddDays(1);
-
-                    TestSettings settings;
-                    if (_testSettings.ContainsKey(testName))
-                    {
-                        settings = _testSettings[testName];
-                    }
-                    else
-                    {
-                        settings = new TestSettings();
-                    }
-                    settings.StartTime = scheduled;
-                    _testSettings[testName] = settings;
-
-                    SaveSettings();
-                    Log("Запланировано: " + testName + " на " + scheduled.ToString("HH:mm"));
-                }
-            }
-        }
     }
 }

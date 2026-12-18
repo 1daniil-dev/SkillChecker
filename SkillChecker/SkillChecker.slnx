@@ -9,9 +9,8 @@
 
   <Properties>
     <Startup>
-      <Project Path="SkillCheckerServer/SkillCheckerServer.csproj" Action="Start" />
+      <Project Path="SkillChecker.Teacher/SkillChecker.Teacher.csproj" Action="Start" />
       <Project Path="SkillChecker/SkillChecker.csproj" Action="Start" />
-      <Project Path="SkillChecker.Web/SkillChecker.Web.csproj" Action="Start" />
     </Startup>
   </Properties>
 </Solution>

@@ -137,9 +137,8 @@ namespace SkillCheckerServer
                     }
 
                     TestResult result = CalculateResult(studentName, group, testName, questions, selectedAnswers, textAnswers);
-                    _results.Add(result);
 
-                    LogSuccess("Результат: " + studentName + " (" + group + ") — " + result.Score + "% (" + result.CorrectAnswers + "/" + result.TotalQuestions + ") " + testName);
+                    Log("Результат: " + studentName + " (" + group + ") — " + result.Score + "% (" + result.CorrectAnswers + "/" + result.TotalQuestions + ") " + testName);
 
                     string savedFileName = SaveResultToFile(result);
                     SaveResultToDb(result, savedFileName);

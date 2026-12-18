@@ -124,47 +124,5 @@ namespace SkillCheckerServer
                 db.SaveChanges();
             }
         }
-
-        public void ShowResults()
-        {
-            lock (_stateLock)
-            {
-                Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("  Результаты:");
-                Console.ResetColor();
-
-                if (_results.Count == 0)
-                {
-                    Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.WriteLine("    Пока нет результатов");
-                    Console.ResetColor();
-                    return;
-                }
-
-                for (int i = 0; i < _results.Count; i++)
-                {
-                    TestResult r = _results[i];
-                    string num = (i + 1).ToString();
-                    string line = "    " + num + ". " + r.StudentName + " (" + r.Group + ") — "
-                        + r.TestName + " — " + r.Score + "% (" + r.CorrectAnswers + "/" + r.TotalQuestions + ") "
-                        + r.Date.ToString("HH:mm");
-
-                    if (r.Score >= 75)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Green;
-                    }
-                    else if (r.Score >= 50)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Yellow;
-                    }
-                    else
-                    {
-                        Console.ForegroundColor = ConsoleColor.Red;
-                    }
-                    Console.WriteLine(line);
-                    Console.ResetColor();
-                }
-            }
-        }
     }
 }
