@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -10,14 +9,12 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Data;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Win32;
 using SkillChecker.Common.Models;
 using SkillChecker.Data;
 using SkillChecker.Teacher.Commands;
 using SkillChecker.Teacher.Models;
-using SkillChecker.Web;
-using SkillChecker.Web.Services;
+using SkillChecker.Teacher.Services;
 using SkillCheckerServer;
 
 namespace SkillChecker.Teacher.ViewModels
@@ -25,12 +22,9 @@ namespace SkillChecker.Teacher.ViewModels
     public class TeacherViewModel : INotifyPropertyChanged
     {
         private const int ServerPort = 9000;
-        private const string PanelUrl = "http://localhost:5000";
 
-        private Server _server = null!;
-        private WebApplication _webApp = null!;
+        private readonly Server _server = new Server(ServerPort);
         private List<string> _ipList = new List<string>();
-        private bool _isClosing;
 
         private string _serverStatusText = "Сервер остановлен";
         private bool _isServerRunning;
@@ -57,7 +51,6 @@ namespace SkillChecker.Teacher.ViewModels
         public ICollectionView ResultsView { get; }
 
         public RelayCommand CopyAddressCommand { get; }
-        public RelayCommand OpenPanelCommand { get; }
         public RelayCommand CreateTestCommand { get; }
         public RelayCommand EditTestCommand { get; }
         public RelayCommand SettingsTestCommand { get; }
@@ -82,7 +75,6 @@ namespace SkillChecker.Teacher.ViewModels
         public TeacherViewModel()
         {
             CopyAddressCommand = new RelayCommand(async p => await CopyAddressAsync());
-            OpenPanelCommand = new RelayCommand(p => OpenPanel());
             CreateTestCommand = new RelayCommand(p => OpenEditorRequested?.Invoke(null));
             EditTestCommand = new RelayCommand(p => OpenEditorRequested?.Invoke(SelectedTest?.Name), p => SelectedTest != null);
             SettingsTestCommand = new RelayCommand(p =>
@@ -114,12 +106,18 @@ namespace SkillChecker.Teacher.ViewModels
             ResultsView.Filter = FilterResult;
             ApplySort();
 
-            StartServer();
-            StartWebPanel();
             ShowAddresses();
-            LoadTests();
-            LoadResults();
-            OpenPanelDelayed();
+            try
+            {
+                _server.InitializeStorage();
+                LoadTests();
+                LoadResults();
+                StartServer();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Не удалось запустить сервер: " + ex.Message, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         public string ServerStatusText
@@ -246,7 +244,6 @@ namespace SkillChecker.Teacher.ViewModels
 
         public void Stop()
         {
-            _isClosing = true;
             _server.Stop();
         }
 
@@ -281,42 +278,10 @@ namespace SkillChecker.Teacher.ViewModels
 
         private void StartServer()
         {
-            _server = new Server(ServerPort);
             _server.ResultSubmitted += OnResultSubmitted;
-            Thread serverThread = new Thread(() =>
-            {
-                try
-                {
-                    _server.Start();
-                }
-                catch (Exception ex)
-                {
-                    ShowError("Не удалось запустить сервер: " + ex.Message);
-                }
-            });
-            serverThread.IsBackground = true;
-            serverThread.Start();
+            _server.Start();
             IsServerRunning = true;
             ServerStatusText = "Сервер запущен";
-        }
-
-        private void StartWebPanel()
-        {
-            _webApp = WebPanelHost.Build(AppDomain.CurrentDomain.BaseDirectory);
-            _webApp.Urls.Add(PanelUrl);
-            Thread webThread = new Thread(() =>
-            {
-                try
-                {
-                    _webApp.Run();
-                }
-                catch (Exception ex)
-                {
-                    ShowError("Не удалось запустить веб-панель: " + ex.Message);
-                }
-            });
-            webThread.IsBackground = true;
-            webThread.Start();
         }
 
         private void OnResultSubmitted(TestResult result, string fileName)
@@ -325,19 +290,6 @@ namespace SkillChecker.Teacher.ViewModels
             {
                 Results.Insert(0, ToRow(result, fileName));
                 RefreshStats();
-            });
-        }
-
-        private void OpenPanelDelayed()
-        {
-            Task.Run(async () =>
-            {
-                await Task.Delay(1500);
-                if (_isClosing)
-                {
-                    return;
-                }
-                Application.Current.Dispatcher.Invoke(OpenPanel);
             });
         }
 
@@ -404,11 +356,6 @@ namespace SkillChecker.Teacher.ViewModels
             }
             await Task.Delay(2000);
             CopyButtonText = "Копировать";
-        }
-
-        private void OpenPanel()
-        {
-            Process.Start(new ProcessStartInfo(PanelUrl) { UseShellExecute = true });
         }
 
         private void LoadTests()
@@ -970,11 +917,6 @@ namespace SkillChecker.Teacher.ViewModels
             File.Copy(dialog.FileName, target, true);
             _server.LoadAllTests();
             LoadTests();
-        }
-
-        private void ShowError(string message)
-        {
-            Application.Current.Dispatcher.Invoke(() => MessageBox.Show(message, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error));
         }
 
         protected void OnPropertyChanged([CallerMemberName] string? name = null)

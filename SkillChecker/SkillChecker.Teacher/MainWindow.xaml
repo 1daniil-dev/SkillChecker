@@ -300,10 +300,6 @@
                     </StackPanel>
                 </Border>
 
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,18,0,0" VerticalAlignment="Top">
-                    <Button Content="Открыть панель преподавателя" Style="{StaticResource PrimaryButton}" Command="{Binding OpenPanelCommand}"/>
-                </StackPanel>
-
                 <TextBlock Grid.Row="3" Text="Закрытие окна остановит сервер" FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,18,0,0"/>
             </Grid>
 

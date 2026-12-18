@@ -2,7 +2,7 @@
 using System.Net.Sockets;
 using SkillChecker.Common.Models;
 using SkillChecker.Common.Protocol;
-using SkillChecker.Data;
+using System.Diagnostics;
 
 namespace SkillCheckerServer
 {
@@ -12,7 +12,6 @@ namespace SkillCheckerServer
         private bool _isRunning;
         private Dictionary<string, List<Question>> _tests;
         private Dictionary<string, TestSettings> _testSettings;
-        private List<TestResult> _results;
         private string _testsFolder;
         private string _settingsFile;
         private string _dbPath;
@@ -30,7 +29,6 @@ namespace SkillCheckerServer
             _isRunning = false;
             _tests = new Dictionary<string, List<Question>>();
             _testSettings = new Dictionary<string, TestSettings>();
-            _results = new List<TestResult>();
             _testsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Tests");
             string solutionDir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", ".."));
             string sourceTestsFolder = Path.Combine(solutionDir, "SkillCheckerServer", "Tests");
@@ -46,19 +44,29 @@ namespace SkillCheckerServer
             }
         }
 
-        public void Start()
+        public void InitializeStorage()
         {
             Directory.CreateDirectory(_testsFolder);
             LoadAllTests();
             LoadSettings();
             InitializeDatabase();
+        }
 
-            _isRunning = true;
+        public void Start()
+        {
             _listener.Start();
+            _isRunning = true;
             Log("Сервер запущен на порту " + ((IPEndPoint)_listener.LocalEndpoint).Port);
             Log("Папка тестов: " + _testsFolder);
             Log("Ожидание подключений...");
 
+            Thread listenerThread = new Thread(AcceptClients);
+            listenerThread.IsBackground = true;
+            listenerThread.Start();
+        }
+
+        private void AcceptClients()
+        {
             while (_isRunning)
             {
                 try
@@ -105,7 +113,7 @@ namespace SkillCheckerServer
                         }
                         catch (ProtocolException ex)
                         {
-                            LogError("Некорректный фрейм от " + endPoint + ": " + ex.Message);
+                            Log("Некорректный фрейм от " + endPoint + ": " + ex.Message);
                             break;
                         }
 
@@ -114,7 +122,7 @@ namespace SkillCheckerServer
 
                         if (command == Commands.GetTest || command == Commands.CheckStart)
                         {
-                            LogInfo("Запрос теста от " + endPoint);
+                            Log("Запрос теста от " + endPoint);
                         }
 
                         string response = ProcessCommand(command, parts, endPoint);
@@ -124,51 +132,13 @@ namespace SkillCheckerServer
             }
             catch (Exception ex)
             {
-                LogError("Ошибка клиента " + endPoint + ": " + ex.Message);
-            }
-        }
-
-        public List<string> GetTestNames()
-        {
-            lock (_stateLock)
-            {
-                List<string> names = new List<string>();
-                foreach (KeyValuePair<string, List<Question>> kvp in _tests)
-                {
-                    if (_testSettings.ContainsKey(kvp.Key) && !_testSettings[kvp.Key].Visible)
-                    {
-                        continue;
-                    }
-                    names.Add(kvp.Key);
-                }
-                return names;
+                Log("Ошибка клиента " + endPoint + ": " + ex.Message);
             }
         }
 
         private void Log(string message)
         {
-            Console.WriteLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + message);
-        }
-
-        private void LogSuccess(string message)
-        {
-            Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + message);
-            Console.ResetColor();
-        }
-
-        private void LogInfo(string message)
-        {
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.WriteLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + message);
-            Console.ResetColor();
-        }
-
-        private void LogError(string message)
-        {
-            Console.ForegroundColor = ConsoleColor.Red;
-            Console.WriteLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + message);
-            Console.ResetColor();
+            Trace.WriteLine("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + message);
         }
     }
 }

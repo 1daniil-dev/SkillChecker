@@ -113,6 +113,7 @@ namespace SkillCheckerServer
             string? dbDir = Path.GetDirectoryName(_dbPath);
             if (dbDir != null) Directory.CreateDirectory(dbDir);
             DatabaseInitializer.EnsureCreated(_dbPath);
+            ResultImporter.ImportMissing(_dbPath, ResultsFolderPath);
             Log("База данных: " + _dbPath);
         }
 
@@ -120,61 +121,8 @@ namespace SkillCheckerServer
         {
             using (AppDbContext db = new AppDbContext(_dbPath))
             {
-                ResultEntity entity = new ResultEntity();
-                entity.StudentName = result.StudentName;
-                entity.Group = result.Group;
-                entity.TestName = result.TestName;
-                entity.Date = result.Date;
-                entity.TotalQuestions = result.TotalQuestions;
-                entity.CorrectAnswers = result.CorrectAnswers;
-                entity.Score = result.Score;
-                entity.AnswersJson = JsonSerializer.Serialize(result.Answers,
-                    new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-                entity.SourceFile = sourceFile;
-                db.Results.Add(entity);
+                db.Results.Add(ResultEntity.FromResult(result, sourceFile));
                 db.SaveChanges();
-            }
-        }
-
-        public void ShowResults()
-        {
-            lock (_stateLock)
-            {
-                Console.ForegroundColor = ConsoleColor.Cyan;
-                Console.WriteLine("  Результаты:");
-                Console.ResetColor();
-
-                if (_results.Count == 0)
-                {
-                    Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.WriteLine("    Пока нет результатов");
-                    Console.ResetColor();
-                    return;
-                }
-
-                for (int i = 0; i < _results.Count; i++)
-                {
-                    TestResult r = _results[i];
-                    string num = (i + 1).ToString();
-                    string line = "    " + num + ". " + r.StudentName + " (" + r.Group + ") — "
-                        + r.TestName + " — " + r.Score + "% (" + r.CorrectAnswers + "/" + r.TotalQuestions + ") "
-                        + r.Date.ToString("HH:mm");
-
-                    if (r.Score >= 75)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Green;
-                    }
-                    else if (r.Score >= 50)
-                    {
-                        Console.ForegroundColor = ConsoleColor.Yellow;
-                    }
-                    else
-                    {
-                        Console.ForegroundColor = ConsoleColor.Red;
-                    }
-                    Console.WriteLine(line);
-                    Console.ResetColor();
-                }
             }
         }
     }

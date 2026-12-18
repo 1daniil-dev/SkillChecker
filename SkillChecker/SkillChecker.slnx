@@ -2,16 +2,14 @@
   <Project Path="SkillChecker.Common/SkillChecker.Common.csproj" />
   <Project Path="SkillChecker.Data/SkillChecker.Data.csproj" />
   <Project Path="SkillChecker.Tests/SkillChecker.Tests.csproj" />
-  <Project Path="SkillChecker.Web/SkillChecker.Web.csproj" />
   <Project Path="SkillChecker/SkillChecker.csproj" />
   <Project Path="SkillChecker.Teacher/SkillChecker.Teacher.csproj" />
   <Project Path="SkillCheckerServer/SkillCheckerServer.csproj" />
 
   <Properties>
     <Startup>
-      <Project Path="SkillCheckerServer/SkillCheckerServer.csproj" Action="Start" />
+      <Project Path="SkillChecker.Teacher/SkillChecker.Teacher.csproj" Action="Start" />
       <Project Path="SkillChecker/SkillChecker.csproj" Action="Start" />
-      <Project Path="SkillChecker.Web/SkillChecker.Web.csproj" Action="Start" />
     </Startup>
   </Properties>
 </Solution>

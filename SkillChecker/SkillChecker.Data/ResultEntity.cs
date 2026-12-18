@@ -1,4 +1,6 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.Text.Json;
+using SkillChecker.Common.Models;
+using System.ComponentModel.DataAnnotations;
 
 namespace SkillChecker.Data
 {
@@ -39,6 +41,22 @@ namespace SkillChecker.Data
             _score = 0;
             _answersJson = "[]";
             _sourceFile = "";
+        }
+
+        public static ResultEntity FromResult(TestResult result, string sourceFile)
+        {
+            ResultEntity entity = new ResultEntity();
+            entity.StudentName = result.StudentName;
+            entity.Group = result.Group;
+            entity.TestName = result.TestName;
+            entity.Date = result.Date;
+            entity.TotalQuestions = result.TotalQuestions;
+            entity.CorrectAnswers = result.CorrectAnswers;
+            entity.Score = result.Score;
+            entity.AnswersJson = JsonSerializer.Serialize(result.Answers,
+                new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+            entity.SourceFile = sourceFile;
+            return entity;
         }
     }
 }

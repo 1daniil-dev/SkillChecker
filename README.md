@@ -8,132 +8,97 @@
 <p align="center">
   <img src="https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet" alt=".NET 8">
   <img src="https://img.shields.io/badge/WPF-UI-0288D1" alt="WPF">
-  <img src="https://img.shields.io/badge/ASP.NET-8-512BD4?logo=dotnet" alt="ASP.NET">
   <img src="https://img.shields.io/badge/SQLite-EF_Core-003B57?logo=sqlite" alt="SQLite">
   <img src="https://img.shields.io/badge/xUnit-тесты-2EA44F" alt="xUnit">
 </p>
 
-Клиент-серверная система для проведения тестов. Преподаватель запускает приложение-лаунчер — в одном окне поднимаются сервер и веб-панель; студенты проходят тестирование через WPF-клиент и получают результат.
+**SkillChecker** — система для проведения тестирования в локальной сети. Преподаватель создаёт тесты и следит за результатами в одном окне. Учащиеся подключаются с компьютеров в классе и получают результат сразу после сдачи.
+
+## Быстрый старт
+
+Для сборок Windows x64, подготовленных по инструкции ниже, на обоих компьютерах нужен **.NET 8 Desktop Runtime x64**. Приложению преподавателя нужна папка с правом записи. Сохраните рядом с ним библиотеку `e_sqlite3.dll`.
+
+1. На компьютере преподавателя запустите **SkillChecker.Teacher.exe**. На вкладке «Обзор» проверьте статус сервера и скопируйте IP-адрес и порт.
+2. На вкладке «Тесты» нажмите «Создать» или «Импорт JSON». Через «Настроить» задайте видимость, время начала и лимит времени.
+3. На компьютере учащегося запустите **SkillChecker.exe**, введите адрес преподавателя и порт `9000`, нажмите «Подключиться». Для проверки на одном компьютере используйте `127.0.0.1`.
+4. Укажите ФИО и группу, выберите тест и отправьте ответы. Преподаватель увидит новую запись на вкладке «Результаты».
+
+Закрытие окна преподавателя останавливает TCP-сервер. Оставьте приложение открытым до завершения всех попыток.
 
 ## Возможности
 
-- Приложение преподавателя: сервер и веб-панель в один клик, IP и порт с копированием
-- Создание, редактирование, загрузка и удаление тестов через веб-панель
-- Предпросмотр теста перед запуском
-- Планирование времени начала теста
-- Лимит времени на тест с автосдачей
-- Обратный отсчёт до начала запланированного теста
-- Навигация по вопросам, пропуск, проверка перед отправкой
-- Подробный результат с правильными/неправильными ответами
-- Три типа вопросов: одиночный выбор, множественный выбор, текстовый ввод
-- Нормализация текстовых ответов (триминг, регистр, сжатие пробелов)
-- Поиск по ФИО, группе и тесту на вкладке результатов
-- Сортировка результатов по дате и баллу
-- Экспорт результатов в Excel с фильтрацией по группам
-- Защита веб-панели паролем (PBKDF2, 210 000 итераций)
-- Доступность интерфейса для средств автоматизации (UI Automation)
-- Логирование ошибок в консоль сервера
+| Преподаватель | Учащийся |
+|---|---|
+| Создание, редактирование, импорт и дублирование тестов | Выбор доступного теста и обратный отсчёт до начала |
+| Предпросмотр с показом правильных ответов по запросу | Одиночный выбор, множественный выбор и текстовые ответы |
+| Управление расписанием, видимостью и длительностью | Возврат к вопросам, проверка пропусков и сдача по таймеру |
+| Поиск, сортировка, статистика и подробный разбор | Просмотр балла и разбор ответов после сдачи |
+| Экспорт результатов выбранных групп в Excel | Управление с клавиатуры |
 
-## Технологии
+## Как устроена система
 
-| Технология | Где используется |
-|------------|------------------|
-| C# .NET 8 | Все проекты |
-| WPF (XAML) | Клиент (SkillChecker), лаунчер (SkillChecker.Teacher) |
-| TcpListener / TcpClient | Сервер-клиент (обмен данными) |
-| ASP.NET Core Minimal API | Веб-панель (SkillChecker.Web) |
-| Entity Framework Core + SQLite | Хранение результатов (SkillChecker.Data) |
-| ClosedXML | Экспорт в Excel |
-| System.Text.Json | Сериализация тестов и результатов |
-| xUnit | Модульные тесты (SkillChecker.Tests) |
-
-## Структура проекта
-
-```
-SkillChecker/
-├── SkillChecker.Common/            общая библиотека
-│   ├── Models/                     Question, QuestionView, TestResult, StudentAnswer, AnswerChecker
-│   ├── Protocol/                   Commands, ProtocolHelper, ProtocolFramer (length-prefixed framing)
-│   └── Security/                   PasswordHasher (PBKDF2, 210 000 итераций)
-├── SkillCheckerServer/             TCP-сервер (консоль)
-│   ├── Program.cs                  запуск, интерактивное меню (1-6, ?)
-│   ├── Server.cs                   приём подключений, многопоточность, логирование
-│   ├── Server.Commands.cs          обработка команд (GET_TESTS, GET_TEST, SUBMIT, CHECK_START, GET_TEST_SETTINGS)
-│   ├── Server.Results.cs           подсчёт результатов, сохранение в JSON и SQLite, цветная таблица
-│   ├── Server.Settings.cs          загрузка JSON-тестов, расписание, настройки видимости
-│   └── Tests/                      JSON-файлы тестов и test_settings.json
-├── SkillChecker/                   WPF-клиент (студенты), MVVM
-│   ├── ViewModels/                 MainViewModel (Auth, Wait, Testing, Review, Result)
-│   ├── Services/                   ClientService (TCP-клиент)
-│   ├── Commands/                   RelayCommand (реализация ICommand)
-│   ├── Models/                     OptionItem, ResultItem, ReviewItem, TestCardItem
-│   └── MainWindow.xaml             5 экранов, Unicode-иконки, глобальные хоткеи
-├── SkillChecker.Teacher/           приложение преподавателя (WPF-лаунчер)
-│   └── MainWindow.xaml(.cs)        окно: статус, IP и порт с копированием, открытие панели
-├── SkillChecker.Web/               веб-панель преподавателя (ASP.NET Core Minimal API)
-│   ├── WebPanelHost.cs             сборка приложения (запуск отдельно или из лаунчера)
-│   ├── Endpoints/                  AuthEndpoints, TestsEndpoints, ResultsEndpoints, SettingsEndpoints
-│   ├── Services/                   ExcelExportService (ClosedXML)
-│   ├── Models/                     ErrorResult, OperationResult, ResultListItem, SettingsListItem, TestListItem
-│   └── wwwroot/                    index.html (2 вкладки), editor, login, setup, JS, CSS
-├── SkillChecker.Data/              хранение данных
-│   ├── AppDbContext.cs             контекст EF Core (SQLite, провайдер Microsoft.Data.Sqlite)
-│   └── ResultEntity.cs             сущность таблицы Results
-└── SkillChecker.Tests/             модульные тесты (xUnit, 69 тестов)
-    ├── CheckAnswerTests.cs         проверка Single/Multiple
-    ├── CheckTextAnswerTests.cs     проверка Text с нормализацией
-    ├── NormalizeTextTests.cs       функция нормализации текста
-    ├── ProtocolFramerTests.cs      length-prefixed фрейминг
-    └── ProtocolHelperTests.cs      сборка/разбор команд протокола
+```text
+Компьютер учащегося                       Компьютер преподавателя
+┌────────────────────┐                    ┌─────────────────────────────┐
+│ SkillChecker.exe   │ ◄── TCP 9000 ───►  │ SkillChecker.Teacher.exe    │
+│ WPF-клиент         │                    │ WPF и встроенный TCP-сервер │
+└────────────────────┘                    └──────────────┬──────────────┘
+                                                        │
+                                               JSON и SQLite
 ```
 
-## Архитектура
+Сервер передаёт вопросы без правильных ответов. После сдачи он проверяет ответы, сохраняет результат и отправляет учащемуся балл и данные для разбора. Для текстовых ответов учитываются допустимые варианты, регистр, лишние пробелы и соответствие «ё» и «е».
 
-```
-студент (WPF-клиент) ────TCP:9000────┐
-                                     ├── лаунчер преподавателя (SkillChecker.Teacher)
-преподаватель (браузер) ──HTTP:5000──┘   внутри: TCP-сервер + веб-панель + SQLite
-```
+### Состав решения
 
-Лаунчер запускает сервер и веб-панель в одном процессе. Сервер и панель можно запускать и по отдельности — лаунчер является удобной обёрткой над ними.
+| Проект | Назначение |
+|---|---|
+| [SkillChecker.Teacher](SkillChecker/SkillChecker.Teacher/) | Приложение преподавателя на WPF, редактор и экспорт через ClosedXML |
+| [SkillChecker](SkillChecker/SkillChecker/) | Приложение учащегося на WPF с MVVM |
+| [SkillCheckerServer](SkillChecker/SkillCheckerServer/) | Библиотека TCP-сервера, расписание и подсчёт баллов |
+| [SkillChecker.Common](SkillChecker/SkillChecker.Common/) | Общие модели, правила проверки и протокол обмена |
+| [SkillChecker.Data](SkillChecker/SkillChecker.Data/) | SQLite, Entity Framework Core и импорт результатов из JSON |
+| [SkillChecker.Tests](SkillChecker/SkillChecker.Tests/) | Тесты xUnit для протокола, проверки ответов и импорта результатов |
 
-## Запуск
+### Хранение данных
 
-Приложение преподавателя (рекомендуется):
+В опубликованной сборке рабочие папки находятся рядом с приложением преподавателя.
 
-1. Запустить `SkillChecker.Teacher.exe` — сервер (порт 9000) и веб-панель (порт 5000) поднимутся автоматически
-2. Панель откроется в браузере; IP и порт для студентов показаны в окне (кнопка «Копировать»)
-3. При первом запуске панель попросит придумать пароль преподавателя
+| Путь | Содержимое |
+|---|---|
+| `Tests/` | JSON-файлы тестов и настройки в `test_settings.json` |
+| `Results/` | Отдельный JSON-файл каждой сдачи |
+| `Data/skillchecker.db` | База результатов и ответов |
 
-В Visual Studio:
+При обновлении закройте приложение, сохраните резервную копию этих трёх папок и перенесите их вместе в папку новой сборки преподавателя. При запуске приложение добавит в SQLite результаты из JSON, которых ещё нет в базе. Повторный импорт проверяется по имени файла.
 
-1. Открыть SkillChecker.slnx
-2. Свойства решения → Несколько запускаемых проектов → Start для SkillChecker и SkillChecker.Teacher
-3. F5 — запускаются клиент студента и лаунчер
+При запуске из исходников, если существует каталог `SkillChecker/SkillCheckerServer/Tests`, приложение использует папки данных в каталоге проекта сервера.
 
-Без Visual Studio (раздельный запуск):
+## Разработка
+
+Для сборки нужны Windows и .NET SDK с поддержкой формата `.slnx`. Целевая платформа проектов — .NET 8. Команды выполняются из корня репозитория.
 
 ```powershell
-# сервер
-dotnet SkillCheckerServer.dll
-# клиент
-SkillChecker.exe
-# веб-панель
-dotnet Web.dll
+dotnet build SkillChecker\SkillChecker.slnx
+dotnet test SkillChecker\SkillChecker.Tests\SkillChecker.Tests.csproj
 ```
 
-## Тестирование
+В Visual Studio откройте [SkillChecker.slnx](SkillChecker/SkillChecker.slnx). Для одновременного запуска выберите два запускаемых проекта — `SkillChecker.Teacher` и `SkillChecker`.
+
+Для запуска из терминала выполните в двух окнах PowerShell по одной команде.
 
 ```powershell
-dotnet test
+dotnet run --project SkillChecker\SkillChecker.Teacher\SkillChecker.Teacher.csproj
+dotnet run --project SkillChecker\SkillChecker\SkillChecker.csproj
 ```
 
-Проект `SkillChecker.Tests` содержит 69 xUnit-тестов (5 классов):
+### Сборка для Windows x64
 
-| Тестовый класс | Что проверяет |
-|----------------|---------------|
-| `CheckAnswerTests` | Сравнение ответов Single и Multiple |
-| `CheckTextAnswerTests` | Сравнение текстовых ответов с нормализацией |
-| `NormalizeTextTests` | Функция нормализации текста |
-| `ProtocolFramerTests` | Length-prefixed фрейминг (кодирование/декодирование) |
-| `ProtocolHelperTests` | Сборка и разбор команд протокола |
+Используйте пустые выходные каталоги. Обе команды создают сборки с установленной отдельно средой выполнения.
+
+```powershell
+dotnet publish SkillChecker\SkillChecker.Teacher\SkillChecker.Teacher.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o .\artifacts\Teacher
+dotnet publish SkillChecker\SkillChecker\SkillChecker.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o .\artifacts\Client
+```
+
+Для распространения возьмите `SkillChecker.Teacher.exe` и `e_sqlite3.dll` из `Teacher`, а также `SkillChecker.exe` из `Client`. Файлы `.pdb` нужны для отладки.
