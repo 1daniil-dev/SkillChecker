@@ -44,19 +44,29 @@ namespace SkillCheckerServer
             }
         }
 
-        public void Start()
+        public void InitializeStorage()
         {
             Directory.CreateDirectory(_testsFolder);
             LoadAllTests();
             LoadSettings();
             InitializeDatabase();
+        }
 
-            _isRunning = true;
+        public void Start()
+        {
             _listener.Start();
+            _isRunning = true;
             Log("Сервер запущен на порту " + ((IPEndPoint)_listener.LocalEndpoint).Port);
             Log("Папка тестов: " + _testsFolder);
             Log("Ожидание подключений...");
 
+            Thread listenerThread = new Thread(AcceptClients);
+            listenerThread.IsBackground = true;
+            listenerThread.Start();
+        }
+
+        private void AcceptClients()
+        {
             while (_isRunning)
             {
                 try

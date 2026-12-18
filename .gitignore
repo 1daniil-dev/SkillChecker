@@ -417,14 +417,13 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
-# Тесты — всё кроме демо-файла
+# Локальные тесты
 SkillChecker/SkillCheckerServer/Tests/*
-SkillChecker/SkillChecker.Web/Tests/*
 
 # Результаты тестирования
 Results/
 
-# Хеш пароля веб-панели
+# Локальные данные
 SkillChecker/SkillCheckerServer/Data/
 auth.json
 

@@ -2,14 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SkillCheckerServer\SkillCheckerServer.csproj" />
-    <ProjectReference Include="..\SkillChecker.Web\SkillChecker.Web.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="..\SkillChecker.Web\wwwroot\**\*">
-      <Link>wwwroot\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
   </ItemGroup>
 
   <PropertyGroup>

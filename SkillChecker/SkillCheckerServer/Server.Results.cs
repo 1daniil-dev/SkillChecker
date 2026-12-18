@@ -113,6 +113,7 @@ namespace SkillCheckerServer
             string? dbDir = Path.GetDirectoryName(_dbPath);
             if (dbDir != null) Directory.CreateDirectory(dbDir);
             DatabaseInitializer.EnsureCreated(_dbPath);
+            ResultImporter.ImportMissing(_dbPath, ResultsFolderPath);
             Log("База данных: " + _dbPath);
         }
 
