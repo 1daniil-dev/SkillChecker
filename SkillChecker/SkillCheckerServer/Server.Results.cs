@@ -120,18 +120,7 @@ namespace SkillCheckerServer
         {
             using (AppDbContext db = new AppDbContext(_dbPath))
             {
-                ResultEntity entity = new ResultEntity();
-                entity.StudentName = result.StudentName;
-                entity.Group = result.Group;
-                entity.TestName = result.TestName;
-                entity.Date = result.Date;
-                entity.TotalQuestions = result.TotalQuestions;
-                entity.CorrectAnswers = result.CorrectAnswers;
-                entity.Score = result.Score;
-                entity.AnswersJson = JsonSerializer.Serialize(result.Answers,
-                    new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-                entity.SourceFile = sourceFile;
-                db.Results.Add(entity);
+                db.Results.Add(ResultEntity.FromResult(result, sourceFile));
                 db.SaveChanges();
             }
         }

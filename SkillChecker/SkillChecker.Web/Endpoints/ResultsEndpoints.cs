@@ -18,11 +18,11 @@ public static class ResultsEndpoints
         _dbPath = dbPath;
         _resultsFolder = resultsFolder;
 
-        SyncResultsToDb();
+        ResultImporter.ImportMissing(_dbPath, _resultsFolder);
 
         app.MapGet("/api/results", () =>
         {
-            SyncResultsToDb();
+            ResultImporter.ImportMissing(_dbPath, _resultsFolder);
             using (AppDbContext db = new AppDbContext(_dbPath))
             {
                 List<ResultEntity> entities = db.Results.OrderByDescending(r => r.Date).ToList();
@@ -135,43 +135,5 @@ public static class ResultsEndpoints
             byte[] bytes = ExcelExportService.BuildExcel(results);
             return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "results.xlsx");
         });
-    }
-
-    private static void SyncResultsToDb()
-    {
-        if (!System.IO.Directory.Exists(_resultsFolder)) return;
-        string[] files = System.IO.Directory.GetFiles(_resultsFolder, "*.json");
-        using (AppDbContext db = new AppDbContext(_dbPath))
-        {
-            for (int i = 0; i < files.Length; i++)
-            {
-                string fileName = Path.GetFileName(files[i]);
-                bool exists = db.Results.Any(r => r.SourceFile == fileName);
-                if (exists) continue;
-
-                try
-                {
-                    string json = File.ReadAllText(files[i], Encoding.UTF8);
-                    JsonSerializerOptions options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                    TestResult? result = JsonSerializer.Deserialize<TestResult>(json, options);
-                    if (result == null) continue;
-
-                    ResultEntity entity = new ResultEntity();
-                    entity.StudentName = result.StudentName;
-                    entity.Group = result.Group;
-                    entity.TestName = result.TestName;
-                    entity.Date = result.Date;
-                    entity.TotalQuestions = result.TotalQuestions;
-                    entity.CorrectAnswers = result.CorrectAnswers;
-                    entity.Score = result.Score;
-                    entity.AnswersJson = JsonSerializer.Serialize(result.Answers,
-                        new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-                    entity.SourceFile = fileName;
-                    db.Results.Add(entity);
-                }
-                catch (Exception ex) { Console.WriteLine($"SyncResultsToDb error: {ex.Message}"); }
-            }
-            db.SaveChanges();
-        }
     }
 }
