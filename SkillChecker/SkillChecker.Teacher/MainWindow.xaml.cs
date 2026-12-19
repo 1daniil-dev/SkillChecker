@@ -12,6 +12,11 @@ namespace SkillChecker.Teacher
         private TeacherViewModel _viewModel;
         private GridLength _detailsHeight = new GridLength(2, GridUnitType.Star);
 
+        private void ToggleTheme(object sender, RoutedEventArgs e)
+        {
+            Desktop.Theme.Toggle();
+        }
+
         public MainWindow()
         {
             InitializeComponent();

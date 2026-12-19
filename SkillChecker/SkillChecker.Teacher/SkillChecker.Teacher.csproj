@@ -13,4 +13,8 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Page Include="..\Desktop\*.xaml" Link="Desktop\%(Filename)%(Extension)" />
+    <Compile Include="..\Desktop\Theme.cs" Link="Desktop\Theme.cs" />
+  </ItemGroup>
 </Project>

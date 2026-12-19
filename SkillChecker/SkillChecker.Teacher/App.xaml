@@ -4,6 +4,11 @@
              xmlns:local="clr-namespace:SkillChecker.Teacher"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Desktop/Dark.xaml"/>
+                <ResourceDictionary Source="Desktop/Controls.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -8,6 +8,11 @@ namespace SkillChecker
     {
         private MainViewModel _viewModel;
 
+        private void ToggleTheme(object sender, RoutedEventArgs e)
+        {
+            Desktop.Theme.Toggle();
+        }
+
         public MainWindow()
         {
             InitializeComponent();

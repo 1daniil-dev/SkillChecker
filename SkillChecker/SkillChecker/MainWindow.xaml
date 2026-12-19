@@ -1,13 +1,15 @@
-﻿<Window x:Class="SkillChecker.MainWindow"
+﻿<Window Foreground="{DynamicResource Ink}" x:Class="SkillChecker.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="SkillChecker - Система тестирования" Height="800" Width="900"
         WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
         MinWidth="800" MinHeight="600"
-        Background="#F0F4F8">
+        Background="{DynamicResource Canvas}">
 
     <DockPanel>
-        <Menu DockPanel.Dock="Top" Background="White" Foreground="#334155" FontSize="14" Padding="4,2">
+        <DockPanel DockPanel.Dock="Top" Background="{DynamicResource Surface}">
+            <Button DockPanel.Dock="Right" Style="{StaticResource ThemeButton}" Click="ToggleTheme" Margin="8,4"/>
+        <Menu VerticalAlignment="Center" Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" FontSize="14" Padding="4,2">
             <MenuItem Header="Действия" Padding="8,4">
                 <MenuItem Header="Начать заново" Command="{Binding RestartCommand}" InputGestureText="Ctrl+R"/>
                 <Separator/>
@@ -19,6 +21,7 @@
                 <MenuItem Header="О программе" Click="ShowAbout_Click"/>
             </MenuItem>
         </Menu>
+        </DockPanel>
 
     <Grid Margin="20">
         <!-- Auth screen: left form + right tests -->
@@ -33,10 +36,10 @@
             <!-- Left: form -->
             <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,16,0">
-                    <TextBlock Text="SkillChecker" FontSize="40" FontWeight="Bold" Foreground="#1E293B"
+                    <TextBlock Text="SkillChecker" FontSize="40" FontWeight="Bold" Foreground="{DynamicResource Ink}"
                                Margin="0,0,0,2"
                                AutomationProperties.Name="Название приложения"/>
-                    <TextBlock Text="Система тестирования учащихся" FontSize="17" Foreground="#64748B"
+                    <TextBlock Text="Система тестирования учащихся" FontSize="17" Foreground="{DynamicResource Muted}"
                                Margin="0,0,0,18"
                                AutomationProperties.Name="Подзаголовок"/>
 
@@ -57,11 +60,11 @@
                             <TextBlock FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#94A3B8"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                                         <Setter Property="Text" Value="Не подключено"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                                <Setter Property="Foreground" Value="#166534"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource Good}"/>
                                                 <Setter Property="Text" Value="Подключено"/>
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -69,19 +72,19 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </StackPanel>
-                        <TextBlock Text="{Binding TestCountText}" FontSize="16" Foreground="#64748B"
+                        <TextBlock Text="{Binding TestCountText}" FontSize="16" Foreground="{DynamicResource Muted}"
                                    Margin="22,4,0,0"/>
                     </StackPanel>
 
-                    <Border Height="2" Background="#E2E8F0" Margin="0,0,0,18"/>
+                    <Border Height="2" Background="{DynamicResource Line}" Margin="0,0,0,18"/>
 
-                    <TextBlock Text="IP адрес сервера" FontSize="16" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
+                    <TextBlock Text="IP адрес сервера" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6"/>
                     <TextBox Text="{Binding ServerIp, UpdateSourceTrigger=PropertyChanged}" Height="44" Padding="12,0"
                              VerticalContentAlignment="Center" Margin="0,0,0,14"
                              FontSize="16"
                              AutomationProperties.Name="IP адрес сервера"/>
 
-                    <TextBlock Text="Порт" FontSize="16" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
+                    <TextBlock Text="Порт" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6"/>
                     <TextBox Text="{Binding ServerPort, UpdateSourceTrigger=PropertyChanged}" Height="44" Padding="12,0"
                              VerticalContentAlignment="Center" Margin="0,0,0,14"
                              FontSize="16"
@@ -89,18 +92,18 @@
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
                         <Button Content="Подключиться" Height="44" Padding="18,0" Margin="0,0,10,0"
-                                Command="{Binding ConnectCommand}" Background="#E2E8F0" Foreground="#334155"
+                                Command="{Binding ConnectCommand}" Background="{DynamicResource Line}" Foreground="{DynamicResource Ink}"
                                 FontWeight="SemiBold" FontSize="15" BorderThickness="0"
                                 AutomationProperties.Name="Подключиться к серверу"/>
                         <Button Content="Обновить" Height="44" Padding="16,0"
-                                Command="{Binding RefreshCommand}" Background="#4F46E5" Foreground="White"
+                                Command="{Binding RefreshCommand}" Background="{DynamicResource Action}" Foreground="White"
                                 FontWeight="SemiBold" FontSize="15" BorderThickness="0"
                                 AutomationProperties.Name="Обновить список тестов"/>
                     </StackPanel>
 
-                    <Border Height="2" Background="#E2E8F0" Margin="0,0,0,18"/>
+                    <Border Height="2" Background="{DynamicResource Line}" Margin="0,0,0,18"/>
 
-                    <TextBlock Text="ФИО студента" FontSize="16" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
+                    <TextBlock Text="ФИО студента" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6"/>
                     <Grid Margin="0,0,0,14">
                         <TextBox Text="{Binding StudentName, UpdateSourceTrigger=PropertyChanged}" Height="44" Padding="12,0"
                                  VerticalContentAlignment="Center"
@@ -110,7 +113,7 @@
                                  AutomationProperties.HelpText="Введите полное ФИО">
                             <TextBox.Style>
                                 <Style TargetType="TextBox">
-                                    <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
                                     <Setter Property="BorderThickness" Value="1"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsNameError}" Value="True">
@@ -122,7 +125,7 @@
                             </TextBox.Style>
                         </TextBox>
                         <TextBlock Text="Введите ФИО"
-                                   FontSize="16" Foreground="#94A3B8"
+                                   FontSize="16" Foreground="{DynamicResource Muted}"
                                    Padding="14,0,0,0" VerticalAlignment="Center"
                                    IsHitTestVisible="False">
                             <TextBlock.Style>
@@ -138,7 +141,7 @@
                         </TextBlock>
                     </Grid>
 
-                    <TextBlock Text="Учебная группа" FontSize="16" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,6"/>
+                    <TextBlock Text="Учебная группа" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6"/>
                     <Grid Margin="0,0,0,18">
                         <TextBox Text="{Binding StudentGroup, UpdateSourceTrigger=PropertyChanged}" Height="44" Padding="12,0"
                                  VerticalContentAlignment="Center"
@@ -148,7 +151,7 @@
                                  AutomationProperties.HelpText="Введите номер группы">
                             <TextBox.Style>
                                 <Style TargetType="TextBox">
-                                    <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
                                     <Setter Property="BorderThickness" Value="1"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsGroupError}" Value="True">
@@ -160,7 +163,7 @@
                             </TextBox.Style>
                         </TextBox>
                         <TextBlock Text="Введите группу"
-                                   FontSize="16" Foreground="#94A3B8"
+                                   FontSize="16" Foreground="{DynamicResource Muted}"
                                    Padding="14,0,0,0" VerticalAlignment="Center"
                                    IsHitTestVisible="False">
                             <TextBlock.Style>
@@ -177,7 +180,7 @@
                     </Grid>
 
                     <Button Content="Выход" Height="36"
-                            Command="{Binding ExitCommand}" Background="Transparent" Foreground="#94A3B8"
+                            Command="{Binding ExitCommand}" Background="Transparent" Foreground="{DynamicResource Muted}"
                             BorderThickness="0" FontWeight="Normal" FontSize="14"
                             HorizontalAlignment="Left" Padding="0"
                             AutomationProperties.Name="Выход из программы"/>
@@ -185,7 +188,7 @@
             </ScrollViewer>
 
             <!-- Divider -->
-            <Border Grid.Column="1" Width="1" Background="#E2E8F0" Margin="0,0,16,0"/>
+            <Border Grid.Column="1" Width="1" Background="{DynamicResource Line}" Margin="0,0,16,0"/>
 
             <!-- Right: test cards -->
             <Grid Grid.Column="2">
@@ -195,7 +198,7 @@
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" Text="Доступные тесты" FontSize="22" FontWeight="Bold"
-                           Foreground="#1E293B" Margin="0,0,0,14"/>
+                           Foreground="{DynamicResource Ink}" Margin="0,0,0,14"/>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               AutomationProperties.Name="Список тестов">
@@ -213,11 +216,11 @@
                                                     BorderThickness="2" Cursor="Hand">
                                                 <Border.Style>
                                                     <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="#F0FDF4"/>
+                                                        <Setter Property="Background" Value="{DynamicResource Success}"/>
                                                         <Setter Property="BorderBrush" Value="#86EFAC"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsScheduled}" Value="True">
-                                                                <Setter Property="Background" Value="#EBF3FC"/>
+                                                                <Setter Property="Background" Value="{DynamicResource Tint}"/>
                                                                 <Setter Property="BorderBrush" Value="#93B8E8"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
@@ -241,7 +244,7 @@
                                                                 </Style.Triggers>
                                                             </Style>
                                                         </Border.Style>
-                                                        <TextBlock Foreground="#1E3A5F" FontWeight="Bold" FontSize="20"
+                                                        <TextBlock Foreground="{DynamicResource Ink}" FontWeight="Bold" FontSize="20"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
@@ -259,10 +262,10 @@
                                                         <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
-                                                                    <Setter Property="Foreground" Value="#166534"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Good}"/>
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding IsScheduled}" Value="True">
-                                                                            <Setter Property="Foreground" Value="#1E3A5F"/>
+                                                                            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
                                                                         </DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
@@ -271,7 +274,7 @@
                                                         <TextBlock FontSize="14" Margin="0,4,0,0">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
-                                                                    <Setter Property="Foreground" Value="#64748B"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                                                                     <Setter Property="Text" Value="Доступен"/>
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding IsScheduled}" Value="True">
@@ -314,7 +317,7 @@
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="cardBorder" Property="BorderBrush" Value="#4F46E5"/>
+                                                    <Setter TargetName="cardBorder" Property="BorderBrush" Value="{DynamicResource AccentText}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -334,19 +337,19 @@
                             AutomationProperties.Name="Экран ожидания теста">
                      <TextBlock Text="⌛" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,16"
                                AutomationProperties.Name="Иконка часов"/>
-                     <TextBlock Text="{Binding WaitTestName}" FontSize="28" FontWeight="Bold" Foreground="#1E293B"
+                     <TextBlock Text="{Binding WaitTestName}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource Ink}"
                                HorizontalAlignment="Center" Margin="0,0,0,8"
                                AutomationProperties.Name="Название теста"/>
-                     <TextBlock Text="{Binding WaitTimeText}" FontSize="17" Foreground="#64748B"
+                     <TextBlock Text="{Binding WaitTimeText}" FontSize="17" Foreground="{DynamicResource Muted}"
                                HorizontalAlignment="Center" Margin="0,0,0,24"
                                AutomationProperties.Name="Время начала теста"/>
-                    <TextBlock Text="{Binding WaitCountdownText}" FontSize="48" FontWeight="Black" Foreground="#4F46E5"
+                    <TextBlock Text="{Binding WaitCountdownText}" FontSize="48" FontWeight="Black" Foreground="{DynamicResource AccentText}"
                                HorizontalAlignment="Center" Margin="0,0,0,32"
                                AutomationProperties.Name="Обратный отсчёт"
                                AutomationProperties.HelpText="Время до начала теста"
                                AutomationProperties.LiveSetting="Polite"/>
                     <Button Content="Начать тест" Height="48" Width="260"
-                            Command="{Binding StartFromWaitCommand}" Background="#4F46E5" Foreground="White"
+                            Command="{Binding StartFromWaitCommand}" Background="{DynamicResource Action}" Foreground="White"
                             FontWeight="Bold" FontSize="16" BorderThickness="0"
                             AutomationProperties.Name="Начать тест"
                             AutomationProperties.HelpText="{Binding WaitButtonHelpText}"/>
@@ -365,20 +368,20 @@
 
                     <Grid Grid.Row="0" Margin="0,0,0,8">
                         <Button Content="Выйти" Height="30" Padding="12,0" FontSize="13"
-                                Command="{Binding CancelTestCommand}" Background="#FEE2E2" Foreground="#EF4444"
+                                Command="{Binding CancelTestCommand}" Background="{DynamicResource Failure}" Foreground="#EF4444"
                                 FontWeight="SemiBold" BorderThickness="0" VerticalAlignment="Center"
                                 HorizontalAlignment="Left"
                                 AutomationProperties.Name="Выйти из теста"
                                 AutomationProperties.HelpText="Отменить тест и вернуться к выбору"/>
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding SelectedTestName}" FontSize="26" Foreground="#4F46E5"
+                            <TextBlock Text="{Binding SelectedTestName}" FontSize="26" Foreground="{DynamicResource AccentText}"
                                        FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,2"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
                                         AutomationProperties.Name="{Binding QuestionNumber, StringFormat='Вопрос {0}'}">
                                 <TextBlock Text="{Binding QuestionNumber, StringFormat='Вопрос {0}'}"
-                                           FontSize="15" Foreground="#64748B" FontWeight="SemiBold"/>
+                                           FontSize="15" Foreground="{DynamicResource Muted}" FontWeight="SemiBold"/>
                                 <TextBlock Text="{Binding TotalQuestions, StringFormat=' из {0}'}"
-                                           FontSize="15" Foreground="#94A3B8"/>
+                                           FontSize="15" Foreground="{DynamicResource Muted}"/>
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
@@ -393,15 +396,15 @@
                         </StackPanel>
                     </Grid>
 
-                    <ProgressBar Grid.Row="1" Height="6" Background="#E2E8F0"
-                                 Foreground="#4F46E5" BorderThickness="0" Margin="0,0,0,24"
+                    <ProgressBar Grid.Row="1" Height="6" Background="{DynamicResource Line}"
+                                 Foreground="{DynamicResource AccentText}" BorderThickness="0" Margin="0,0,0,24"
                                  Value="{Binding ProgressValue}" Minimum="0" Maximum="100"
                                  AutomationProperties.Name="Прогресс тестирования"/>
 
-                    <TextBlock Grid.Row="2" Text="{Binding QuestionTypeHint}" FontSize="15" Foreground="#94A3B8"
+                    <TextBlock Grid.Row="2" Text="{Binding QuestionTypeHint}" FontSize="15" Foreground="{DynamicResource Muted}"
                                Margin="0,0,0,6" AutomationProperties.Name="Тип вопроса"/>
                     <TextBlock Grid.Row="2" Text="{Binding QuestionText}" FontSize="22" FontWeight="Bold"
-                               Foreground="#1E293B" TextWrapping="Wrap" Margin="0,18,0,24"
+                               Foreground="{DynamicResource Ink}" TextWrapping="Wrap" Margin="0,18,0,24"
                                AutomationProperties.Name="Текст вопроса"/>
 
                     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
@@ -434,17 +437,17 @@
                                         <Setter Property="Template">
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="ListBoxItem">
-                                                    <Border x:Name="itemBorder" Background="White" CornerRadius="10"
-                                                            BorderBrush="#E2E8F0" BorderThickness="1.5" Padding="18,14">
+                                                    <Border x:Name="itemBorder" Background="{DynamicResource Surface}" CornerRadius="10"
+                                                            BorderBrush="{DynamicResource Line}" BorderThickness="1.5" Padding="18,14">
                                                         <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter TargetName="itemBorder" Property="BorderBrush" Value="#A5B4FC"/>
+                                                            <Setter TargetName="itemBorder" Property="BorderBrush" Value="{DynamicResource Line}"/>
                                                         </Trigger>
                                                         <Trigger Property="IsSelected" Value="True">
-                                                            <Setter TargetName="itemBorder" Property="BorderBrush" Value="#4F46E5"/>
-                                                            <Setter TargetName="itemBorder" Property="Background" Value="#EEF2FF"/>
+                                                            <Setter TargetName="itemBorder" Property="BorderBrush" Value="{DynamicResource AccentText}"/>
+                                                            <Setter TargetName="itemBorder" Property="Background" Value="{DynamicResource Tint}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -454,7 +457,7 @@
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Text}" FontSize="16" Foreground="#1E293B" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Text}" FontSize="16" Foreground="{DynamicResource Ink}" TextWrapping="Wrap"/>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
@@ -470,10 +473,10 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Grid.Style>
-                                <Border Background="White" CornerRadius="10"
-                                        BorderBrush="#E2E8F0" BorderThickness="1.5" Padding="14,12">
+                                <Border Background="{DynamicResource Surface}" CornerRadius="10"
+                                        BorderBrush="{DynamicResource Line}" BorderThickness="1.5" Padding="14,12">
                                     <TextBox Text="{Binding CurrentTextAnswer, UpdateSourceTrigger=PropertyChanged}"
-                                             MaxLength="200" MinHeight="44" FontSize="16" Foreground="#1E293B"
+                                             MaxLength="200" MinHeight="44" FontSize="16" Foreground="{DynamicResource Ink}"
                                              BorderThickness="0" Background="Transparent"
                                              TextWrapping="Wrap" AcceptsReturn="False" VerticalContentAlignment="Center"
                                              AutomationProperties.Name="Поле для ввода текстового ответа"
@@ -503,30 +506,30 @@
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border x:Name="optBorder" CornerRadius="10" Padding="14,12"
-                                                    BorderBrush="#E2E8F0" BorderThickness="1.5" Background="White">
+                                                    BorderBrush="{DynamicResource Line}" BorderThickness="1.5" Background="{DynamicResource Surface}">
                                                 <StackPanel Orientation="Horizontal">
                                                     <Border x:Name="checkBox" Width="22" Height="22" CornerRadius="4"
-                                                            BorderBrush="#94A3B8" BorderThickness="1.5" Margin="0,0,12,0"
-                                                            VerticalAlignment="Center" Background="White">
+                                                            BorderBrush="{DynamicResource Muted}" BorderThickness="1.5" Margin="0,0,12,0"
+                                                            VerticalAlignment="Center" Background="{DynamicResource Surface}">
                                                         <TextBlock x:Name="checkMark" FontSize="14" FontWeight="Bold"
-                                                                   Foreground="#4F46E5" HorizontalAlignment="Center"
+                                                                   Foreground="{DynamicResource AccentText}" HorizontalAlignment="Center"
                                                                    VerticalAlignment="Center" Text=""/>
                                                     </Border>
-                                                    <TextBlock Text="{Binding Text}" FontSize="16" Foreground="#1E293B"
+                                                    <TextBlock Text="{Binding Text}" FontSize="16" Foreground="{DynamicResource Ink}"
                                                                TextWrapping="Wrap" VerticalAlignment="Center"/>
                                                 </StackPanel>
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                    <Setter TargetName="optBorder" Property="BorderBrush" Value="#4F46E5"/>
-                                                    <Setter TargetName="optBorder" Property="Background" Value="#EEF2FF"/>
-                                                    <Setter TargetName="checkBox" Property="BorderBrush" Value="#4F46E5"/>
-                                                    <Setter TargetName="checkBox" Property="Background" Value="#4F46E5"/>
+                                                    <Setter TargetName="optBorder" Property="BorderBrush" Value="{DynamicResource AccentText}"/>
+                                                    <Setter TargetName="optBorder" Property="Background" Value="{DynamicResource Tint}"/>
+                                                    <Setter TargetName="checkBox" Property="BorderBrush" Value="{DynamicResource AccentText}"/>
+                                                    <Setter TargetName="checkBox" Property="Background" Value="{DynamicResource AccentText}"/>
                                                     <Setter TargetName="checkMark" Property="Text" Value="✔"/>
                                                     <Setter TargetName="checkMark" Property="Foreground" Value="White"/>
                                                 </DataTrigger>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="optBorder" Property="BorderBrush" Value="#A5B4FC"/>
+                                                    <Setter TargetName="optBorder" Property="BorderBrush" Value="{DynamicResource Line}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -540,12 +543,12 @@
 
                     <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
                         <Button Content="Назад" Height="48" Width="160" Margin="0,0,12,0"
-                                Command="{Binding PrevQuestionCommand}" Background="#94A3B8" Foreground="White"
+                                Command="{Binding PrevQuestionCommand}" Background="{DynamicResource Muted}" Foreground="White"
                                 FontWeight="SemiBold" FontSize="16" BorderThickness="0"
                                 AutomationProperties.Name="Предыдущий вопрос"
                                 AutomationProperties.HelpText="Вернуться к предыдущему вопросу"/>
                         <Button Content="{Binding NextButtonText}" Height="48" Width="200"
-                                Command="{Binding NextQuestionCommand}" Background="#4F46E5" Foreground="White"
+                                Command="{Binding NextQuestionCommand}" Background="{DynamicResource Action}" Foreground="White"
                                 FontWeight="Bold" FontSize="16" BorderThickness="0"
                                 AutomationProperties.Name="Следующий вопрос"/>
                     </StackPanel>
@@ -563,9 +566,9 @@
 
                     <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,0,0,24">
                         <TextBlock Text="Проверка ответов" FontSize="30" FontWeight="Bold"
-                                   Foreground="#1E293B" HorizontalAlignment="Center" Margin="0,0,0,8"
+                                   Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" Margin="0,0,0,8"
                                    AutomationProperties.Name="Заголовок проверки ответов"/>
-                        <TextBlock Text="Нажмите на вопрос, чтобы вернуться к нему" FontSize="15" Foreground="#64748B"
+                        <TextBlock Text="Нажмите на вопрос, чтобы вернуться к нему" FontSize="15" Foreground="{DynamicResource Muted}"
                                    HorizontalAlignment="Center"
                                    AutomationProperties.Name="Подсказка"/>
                     </StackPanel>
@@ -586,12 +589,12 @@
                                                         BorderThickness="1.5" Cursor="Hand">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="#F8FAFC"/>
-                                                            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+                                                            <Setter Property="Background" Value="{DynamicResource Soft}"/>
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsAnswered}" Value="True">
                                                                     <Setter Property="BorderBrush" Value="#86EFAC"/>
-                                                                    <Setter Property="Background" Value="#F0FDF4"/>
+                                                                    <Setter Property="Background" Value="{DynamicResource Success}"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -606,7 +609,7 @@
                                                                 HorizontalAlignment="Center" VerticalAlignment="Center">
                                                             <Border.Style>
                                                                 <Style TargetType="Border">
-                                                                    <Setter Property="Background" Value="#CBD5E1"/>
+                                                                    <Setter Property="Background" Value="{DynamicResource Line}"/>
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding IsAnswered}" Value="True">
                                                                             <Setter Property="Background" Value="#86EFAC"/>
@@ -614,15 +617,15 @@
                                                                     </Style.Triggers>
                                                                 </Style>
                                                             </Border.Style>
-                                                            <TextBlock Text="{Binding Number}" Foreground="#1E293B" FontWeight="Bold" FontSize="16"
+                                                            <TextBlock Text="{Binding Number}" Foreground="{DynamicResource Ink}" FontWeight="Bold" FontSize="16"
                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
-                                                        <TextBlock Grid.Column="1" Text="{Binding QuestionText}" FontSize="16" Foreground="#1E293B"
+                                                        <TextBlock Grid.Column="1" Text="{Binding QuestionText}" FontSize="16" Foreground="{DynamicResource Ink}"
                                                                    TextWrapping="Wrap" VerticalAlignment="Center"/>
                                                         <TextBlock Grid.Column="2" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
-                                                                    <Setter Property="Foreground" Value="#94A3B8"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                                                                     <Setter Property="Text" Value="Не отвечен"/>
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding IsAnswered}" Value="True">
@@ -637,7 +640,7 @@
                                                 </Border>
                                                 <ControlTemplate.Triggers>
                                                     <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="reviewBorder" Property="BorderBrush" Value="#4F46E5"/>
+                                                        <Setter TargetName="reviewBorder" Property="BorderBrush" Value="{DynamicResource AccentText}"/>
                                                     </Trigger>
                                                 </ControlTemplate.Triggers>
                                             </ControlTemplate>
@@ -655,7 +658,7 @@
                                 AutomationProperties.Name="Выйти из теста"
                                 AutomationProperties.HelpText="Отменить тест и вернуться к выбору"/>
                         <Button Content="Отправить результат" Height="48" Width="220"
-                                Command="{Binding SubmitCommand}" Background="#4F46E5" Foreground="White"
+                                Command="{Binding SubmitCommand}" Background="{DynamicResource Action}" Foreground="White"
                                 FontWeight="Bold" FontSize="16" BorderThickness="0"
                                 AutomationProperties.Name="Отправить результат"
                                 AutomationProperties.HelpText="Отправить ответы на сервер"/>
@@ -673,9 +676,9 @@
 
                     <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,0,0,20">
                         <TextBlock Text="Результат тестирования" FontSize="30" FontWeight="Bold"
-                                   Foreground="#1E293B" HorizontalAlignment="Center" Margin="0,0,0,16"
+                                   Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" Margin="0,0,0,16"
                                    AutomationProperties.Name="Заголовок результата"/>
-                        <Border Width="100" Height="100" CornerRadius="50" Background="White"
+                        <Border Width="100" Height="100" CornerRadius="50" Background="{DynamicResource Surface}"
                                 BorderThickness="5" HorizontalAlignment="Center" Margin="0,0,0,10">
                             <Border.Style>
                                 <Style TargetType="Border">
@@ -691,7 +694,7 @@
                                             <Setter Property="BorderBrush" Value="#22C55E"/>
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding ScoreLevel}" Value="4">
-                                            <Setter Property="BorderBrush" Value="#15803D"/>
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Good}"/>
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding ScoreLevel}" Value="5">
                                             <Setter Property="BorderBrush" Value="#F59E0B"/>
@@ -705,7 +708,7 @@
                                        AutomationProperties.Name="Оценка">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="#4F46E5"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsPerfectScore}" Value="True">
                                                 <Setter Property="Foreground" Value="#F59E0B"/>
@@ -715,7 +718,7 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </Border>
-                        <TextBlock Text="{Binding ResultCorrect}" FontSize="16" Foreground="#64748B"
+                        <TextBlock Text="{Binding ResultCorrect}" FontSize="16" Foreground="{DynamicResource Muted}"
                                    HorizontalAlignment="Center"
                                    AutomationProperties.Name="Количество правильных ответов"/>
                     </StackPanel>
@@ -728,12 +731,12 @@
                                     <Border Margin="0,0,0,8" CornerRadius="10" Padding="16,12">
                                         <Border.Style>
                                             <Style TargetType="Border">
-                                                <Setter Property="Background" Value="#F0FDF4"/>
+                                                <Setter Property="Background" Value="{DynamicResource Success}"/>
                                                 <Setter Property="BorderBrush" Value="#BBF7D0"/>
                                                 <Setter Property="BorderThickness" Value="1"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsCorrect}" Value="False">
-                                                        <Setter Property="Background" Value="#FEF2F2"/>
+                                                        <Setter Property="Background" Value="{DynamicResource Failure}"/>
                                                         <Setter Property="BorderBrush" Value="#FECACA"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
@@ -771,8 +774,8 @@
                                                 </TextBlock>
                                             </Border>
                                             <StackPanel Grid.Column="1">
-                                                <TextBlock Text="{Binding QuestionText}" FontWeight="SemiBold" Foreground="#0F172A" FontSize="16" TextWrapping="Wrap"/>
-                                                <TextBlock Foreground="#64748B" FontSize="14" Margin="0,4,0,0" TextWrapping="Wrap">
+                                                <TextBlock Text="{Binding QuestionText}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" FontSize="16" TextWrapping="Wrap"/>
+                                                <TextBlock Foreground="{DynamicResource Muted}" FontSize="14" Margin="0,4,0,0" TextWrapping="Wrap">
                                                     <Run Text="Ваш ответ: "/><Run Text="{Binding SelectedAnswer, Mode=OneWay}"/>
                                                     <Run Text="   Правильный: "/><Run Text="{Binding CorrectAnswer, Mode=OneWay}"/>
                                                 </TextBlock>
@@ -786,7 +789,7 @@
 
                     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
                         <Button Content="Начать заново" Height="44" Padding="20,0"
-                                Command="{Binding RestartCommand}" Background="#E2E8F0" Foreground="#334155"
+                                Command="{Binding RestartCommand}" Background="{DynamicResource Line}" Foreground="{DynamicResource Ink}"
                                 FontWeight="SemiBold" BorderThickness="0"
                                 AutomationProperties.Name="Начать заново"
                                 AutomationProperties.HelpText="Вернуться к экрану авторизации"/>
