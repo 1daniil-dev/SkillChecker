@@ -159,6 +159,12 @@ namespace SkillChecker.ViewModels
             NextQuestionCommand = new RelayCommand(ExecuteNextQuestion, CanNextQuestion);
             PrevQuestionCommand = new RelayCommand(ExecutePrevQuestion, CanPrevQuestion);
             GoToQuestionCommand = new RelayCommand(ExecuteGoToQuestion);
+            ReviewCommand = new RelayCommand(p =>
+            {
+                SaveCurrentAnswer();
+                ShowReview();
+            });
+            FlagCommand = new RelayCommand(p => ToggleFlag());
             SubmitCommand = new RelayCommand(ExecuteSubmit);
             SelectTestCardCommand = new RelayCommand(ExecuteSelectTestCard);
             StartFromWaitCommand = new RelayCommand(ExecuteStartFromWait, CheckCanStartFromWait);
@@ -444,6 +450,8 @@ namespace SkillChecker.ViewModels
         public RelayCommand NextQuestionCommand { get; private set; }
         public RelayCommand PrevQuestionCommand { get; private set; }
         public RelayCommand GoToQuestionCommand { get; private set; }
+        public RelayCommand ReviewCommand { get; }
+        public RelayCommand FlagCommand { get; }
         public RelayCommand SubmitCommand { get; private set; }
         public RelayCommand SelectTestCardCommand { get; private set; }
         public RelayCommand StartFromWaitCommand { get; private set; }

@@ -35,6 +35,10 @@ namespace SkillChecker
                     _viewModel.CancelTestCommand.Execute(null);
                     e.Handled = true;
                 }
+                else if (_viewModel.IsCurrentText)
+                {
+                    return;
+                }
                 else if (e.Key == Key.D1 || e.Key == Key.NumPad1)
                 {
                     _viewModel.ToggleOptionCommand.Execute(0);

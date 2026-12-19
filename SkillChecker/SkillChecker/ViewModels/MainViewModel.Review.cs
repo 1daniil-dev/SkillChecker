@@ -4,10 +4,29 @@ namespace SkillChecker.ViewModels
 {
     public partial class MainViewModel
     {
+        private readonly HashSet<int> _flagged = new HashSet<int>();
+
+        public string FlagLabel => _flagged.Contains(_currentQuestionIndex) ? "Снять отметку" : "Отметить";
+
+        private void ToggleFlag()
+        {
+            if (!_flagged.Add(_currentQuestionIndex))
+            {
+                _flagged.Remove(_currentQuestionIndex);
+            }
+            RefreshNavigation();
+        }
+
         private void ShowReview()
         {
+            RefreshNavigation();
+            AppState = AppState.Review;
+        }
+
+        private void RefreshNavigation()
+        {
             List<ReviewItem> items = new List<ReviewItem>();
-            int answeredCount = 0;
+            OnPropertyChanged(nameof(FlagLabel));
 
             for (int i = 0; i < _questions.Count; i++)
             {
@@ -27,17 +46,15 @@ namespace SkillChecker.ViewModels
                 item.QuestionText = _questions[i].Text;
                 item.IsAnswered = isAnswered;
                 item.Index = i;
+                item.IsFlagged = _flagged.Contains(i);
+                item.IsCurrent = i == _currentQuestionIndex;
                 item.ReviewAccessibilityName = "Вопрос " + (i + 1) + ": " + _questions[i].Text + (isAnswered ? ", отвечен" : ", не отвечен");
+                if (item.IsFlagged) item.ReviewAccessibilityName += ", отмечен";
+                if (item.IsCurrent) item.ReviewAccessibilityName += ", текущий";
                 items.Add(item);
-
-                if (isAnswered)
-                {
-                    answeredCount++;
-                }
             }
 
             ReviewItems = items;
-            AppState = AppState.Review;
         }
 
         private void ExecuteSubmit(object? parameter)

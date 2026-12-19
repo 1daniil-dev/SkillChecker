@@ -35,6 +35,7 @@ namespace SkillChecker.ViewModels
                 }
                 _currentQuestionIndex = 0;
                 TotalQuestions = _questions.Count;
+                _flagged.Clear();
                 ShowQuestion(0);
                 AppState = AppState.Testing;
 
@@ -162,6 +163,8 @@ namespace SkillChecker.ViewModels
         {
             if (parameter != null && int.TryParse(parameter.ToString(), out int optionIndex))
             {
+                if (_isCurrentText || optionIndex < 0 || optionIndex >= _currentOptions.Count) return;
+
                 if (_isCurrentMultiple)
                 {
                     int existingIndex = -1;
@@ -293,7 +296,8 @@ namespace SkillChecker.ViewModels
 
             QuestionNumber = index + 1;
             CanGoBack = index > 0;
-            NextButtonText = "Далее";
+            NextButtonText = index == _questions.Count - 1 ? "К проверке" : "Далее  →";
+            RefreshNavigation();
 
             if (_questions.Count > 0)
             {
