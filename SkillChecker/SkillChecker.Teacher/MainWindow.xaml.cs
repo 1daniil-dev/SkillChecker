@@ -79,6 +79,17 @@ namespace SkillChecker.Teacher
             ResultsPanel.Visibility = tag == "results" ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        private void ShowTests(object sender, RoutedEventArgs e)
+        {
+            NavList.SelectedItem = TestsTab;
+        }
+
+        private void ShowResults(object sender, RoutedEventArgs e)
+        {
+            _viewModel.SearchText = "";
+            NavList.SelectedItem = ResultsTab;
+        }
+
         private void OpenEditor(string? testName)
         {
             TestEditorWindow window = new TestEditorWindow(_viewModel.TestsFolderPath, testName);

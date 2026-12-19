@@ -21,6 +21,37 @@ namespace SkillChecker.Teacher.ViewModels
 {
     public class TeacherViewModel : INotifyPropertyChanged
     {
+        public Dashboard Overview { get; private set; } = new Dashboard(Array.Empty<ResultRow>());
+
+        private readonly System.Windows.Threading.DispatcherTimer _scheduleTimer = new System.Windows.Threading.DispatcherTimer();
+        private DateTime? _nextStart;
+        public string BannerTitle { get; private set; } = "Сервер остановлен";
+        public string BannerDetails { get; private set; } = "";
+
+        private void UpdateBanner()
+        {
+            if (!IsServerRunning) return;
+
+            int count = 0;
+            TestInfo? available = null;
+            foreach (var test in Tests)
+            {
+                if (test.StatusLevel != 0 || test.QuestionCount == 0) continue;
+                count++;
+                available = test;
+            }
+
+            BannerTitle = count == 0 ? "Нет доступных тестов" : "Доступно тестов: " + count;
+            BannerDetails = _nextStart.HasValue ? "Ближайший старт: " + _nextStart.Value.ToString("dd.MM HH:mm") : "Всего в списке: " + Tests.Count;
+            if (count == 1 && available != null)
+            {
+                BannerTitle = available.Name;
+                BannerDetails = available.QuestionCountText;
+                if (available.DetailsText.Length > 0) BannerDetails += "   ·   " + available.DetailsText;
+            }
+            OnPropertyChanged(nameof(BannerTitle));
+            OnPropertyChanged(nameof(BannerDetails));
+        }
         private const int ServerPort = 9000;
 
         private readonly Server _server = new Server(ServerPort);
@@ -106,6 +137,11 @@ namespace SkillChecker.Teacher.ViewModels
             ResultsView.Filter = FilterResult;
             ApplySort();
 
+            _scheduleTimer.Interval = TimeSpan.FromSeconds(1);
+            _scheduleTimer.Tick += (sender, args) =>
+            {
+                if (_nextStart <= DateTime.Now) LoadTests();
+            };
             ShowAddresses();
             try
             {
@@ -188,7 +224,7 @@ namespace SkillChecker.Teacher.ViewModels
                 _searchText = value ?? "";
                 OnPropertyChanged();
                 ResultsView.Refresh();
-                RefreshStats();
+                RefreshFilteredStats();
             }
         }
 
@@ -244,6 +280,7 @@ namespace SkillChecker.Teacher.ViewModels
 
         public void Stop()
         {
+            _scheduleTimer.Stop();
             _server.Stop();
         }
 
@@ -281,6 +318,7 @@ namespace SkillChecker.Teacher.ViewModels
             _server.ResultSubmitted += OnResultSubmitted;
             _server.Start();
             IsServerRunning = true;
+            UpdateBanner();
             ServerStatusText = "Сервер запущен";
         }
 
@@ -360,6 +398,8 @@ namespace SkillChecker.Teacher.ViewModels
 
         private void LoadTests()
         {
+            _scheduleTimer.Stop();
+            _nextStart = null;
             Tests.Clear();
             Directory.CreateDirectory(_server.TestsFolderPath);
             Dictionary<string, TestSettings> settings = _server.GetTestSettings();
@@ -402,6 +442,10 @@ namespace SkillChecker.Teacher.ViewModels
                     {
                         info.StatusText = "Запланирован";
                         info.StatusLevel = 1;
+                        if (!_nextStart.HasValue || settingsItem.StartTime < _nextStart)
+                        {
+                            _nextStart = settingsItem.StartTime;
+                        }
                     }
                     else
                     {
@@ -428,6 +472,8 @@ namespace SkillChecker.Teacher.ViewModels
                 Tests.Add(info);
             }
             TestsInfoText = "Тестов: " + Tests.Count;
+            UpdateBanner();
+            if (_nextStart.HasValue) _scheduleTimer.Start();
         }
 
         private void LoadResults()
@@ -710,6 +756,13 @@ namespace SkillChecker.Teacher.ViewModels
         }
 
         private void RefreshStats()
+        {
+            Overview = new Dashboard(Results);
+            OnPropertyChanged(nameof(Overview));
+            RefreshFilteredStats();
+        }
+
+        private void RefreshFilteredStats()
         {
             List<ResultRow> visible = new List<ResultRow>();
             foreach (object item in ResultsView)
