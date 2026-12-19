@@ -31,312 +31,199 @@
         </DockPanel>
 
     <Grid Margin="20">
-        <!-- Auth screen: left form + right tests -->
-        <Grid Visibility="{Binding AuthVisibility}" x:Name="AuthPanel"
-              AutomationProperties.Name="Экран авторизации">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="400"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- Left: form -->
-            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,16,0">
-                    <TextBlock Text="SkillChecker" FontSize="40" FontWeight="Bold" Foreground="{DynamicResource Ink}"
-                               Margin="0,0,0,2"
-                               AutomationProperties.Name="Название приложения"/>
-                    <TextBlock Text="Система тестирования учащихся" FontSize="17" Foreground="{DynamicResource Muted}"
-                               Margin="0,0,0,18"
-                               AutomationProperties.Name="Подзаголовок"/>
-
-                    <StackPanel Margin="0,0,0,18">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="12" Height="12" Margin="0,0,10,0" VerticalAlignment="Center">
-                                <Ellipse.Style>
-                                    <Style TargetType="Ellipse">
-                                        <Setter Property="Fill" Value="#EF4444"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                                <Setter Property="Fill" Value="#22C55E"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Ellipse.Style>
-                            </Ellipse>
-                            <TextBlock FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-                                        <Setter Property="Text" Value="Не подключено"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource Good}"/>
-                                                <Setter Property="Text" Value="Подключено"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+        <Grid Visibility="{Binding AuthVisibility}" x:Name="AuthPanel" AutomationProperties.Name="Вход в тестирование">
+            <Grid.Resources>
+                <Style x:Key="EntryField" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                    <Setter Property="FontSize" Value="17"/>
+                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                    <Setter Property="Height" Value="44"/>
+                    <Setter Property="Margin" Value="0,6,0,0"/>
+                    <Setter Property="Padding" Value="12,0"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TextBox">
+                                <Border Background="{DynamicResource Soft}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="7">
+                                    <ScrollViewer x:Name="PART_ContentHost"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                    <Style.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentText}"/>
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+                <Style x:Key="EntryMessage" TargetType="TextBlock">
+                    <Setter Property="Text" Value="{Binding StatusMessage}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Bad}"/>
+                    <Setter Property="Margin" Value="0,12,0,0"/>
+                    <Setter Property="FontSize" Value="14"/>
+                    <Setter Property="TextWrapping" Value="Wrap"/>
+                    <Style.Triggers>
+                        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Resources>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Center">
+                <ScrollViewer.Style>
+                    <Style TargetType="ScrollViewer">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsConnected}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ScrollViewer.Style>
+                <Border Style="{StaticResource Card}" MaxWidth="618" Padding="0" VerticalAlignment="Center">
+                    <StackPanel>
+                        <Border CornerRadius="13,13,0,0" Height="82">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.3">
+                                    <GradientStop Color="#0B1033" Offset="0"/>
+                                    <GradientStop Color="#1C176D" Offset=".55"/>
+                                    <GradientStop Color="#5631EC" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <ContentControl Style="{StaticResource Brand}" VerticalAlignment="Center" Margin="30,0"/>
+                                <Path HorizontalAlignment="Right" Margin="0,0,14,0" Stroke="#60CBC1FF" StrokeThickness="1"
+                                      Data="M 0,82 C 110,75 166,129 236,0
+                                            M 6,82 C 110,65 166,122 240,0
+                                            M 12,82 C 110,55 166,115 244,0
+                                            M 18,82 C 110,45 166,108 248,0
+                                            M 24,82 C 110,35 166,101 252,0
+                                            M 30,82 C 110,25 166,94 256,0
+                                            M 36,82 C 110,15 166,87 260,0
+                                            M 42,82 C 110,5 166,80 264,0
+                                            M 48,82 C 110,-5 166,73 268,0
+                                            M 54,82 C 110,-15 166,66 272,0
+                                            M 60,82 C 110,-25 166,59 276,0"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel Margin="30,19,30,26" TextElement.FontSize="15">
+                            <TextBlock Text="Вход в тестирование" FontSize="26" FontWeight="Bold"/>
+                            <TextBlock Text="Адрес и порт можно узнать у преподавателя." Foreground="{DynamicResource Muted}" Margin="0,4,0,18"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,0">
+                                    <TextBlock Text="IP-адрес сервера" FontWeight="SemiBold"/>
+                                    <TextBox AutomationProperties.Name="IP-адрес сервера" Text="{Binding ServerIp, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EntryField}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,0">
+                                    <TextBlock Text="Порт" FontWeight="SemiBold"/>
+                                    <TextBox AutomationProperties.Name="Порт" Text="{Binding ServerPort, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EntryField}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,16,0,0">
+                                    <TextBlock Text="ФИО" FontWeight="SemiBold"/>
+                                    <TextBox AutomationProperties.Name="ФИО" Text="{Binding StudentName, UpdateSourceTrigger=PropertyChanged}">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource EntryField}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsNameError}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Bad}"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,16,0,0">
+                                    <TextBlock Text="Группа" FontWeight="SemiBold"/>
+                                    <TextBox AutomationProperties.Name="Группа" Text="{Binding StudentGroup, UpdateSourceTrigger=PropertyChanged}">
+                                        <TextBox.Style>
+                                            <Style TargetType="TextBox" BasedOn="{StaticResource EntryField}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsGroupError}" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Bad}"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBox.Style>
+                                    </TextBox>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource EntryMessage}"/>
+                            <Button Content="Подключиться  →" IsDefault="True" Style="{StaticResource ActionButton}" Command="{Binding ConnectCommand}"
+                                    FontSize="17" Height="47" Margin="0,23,0,0"/>
                         </StackPanel>
-                        <TextBlock Text="{Binding TestCountText}" FontSize="16" Foreground="{DynamicResource Muted}"
-                                   Margin="22,4,0,0"/>
                     </StackPanel>
-
-                    <Border Height="2" Background="{DynamicResource Line}" Margin="0,0,0,18"/>
-
-                    <TextBlock Text="IP адрес сервера" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6"/>
-                    <TextBox Text="{Binding ServerIp, UpdateSourceTrigger=PropertyChanged}" Height="44" Padding="12,0"
-                             VerticalContentAlignment="Center" Margin="0,0,0,14"
-                             FontSize="16"
-                             AutomationProperties.Name="IP адрес сервера"/>
-
-                    <TextBlock Text="Порт" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6"/>
-                    <TextBox Text="{Binding ServerPort, UpdateSourceTrigger=PropertyChanged}" Height="44" Padding="12,0"
-                             VerticalContentAlignment="Center" Margin="0,0,0,14"
-                             FontSize="16"
-                             AutomationProperties.Name="Порт сервера"/>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-                        <Button Content="Подключиться" Height="44" Padding="18,0" Margin="0,0,10,0"
-                                Command="{Binding ConnectCommand}" Background="{DynamicResource Line}" Foreground="{DynamicResource Ink}"
-                                FontWeight="SemiBold" FontSize="15" BorderThickness="0"
-                                AutomationProperties.Name="Подключиться к серверу"/>
-                        <Button Content="Обновить" Height="44" Padding="16,0"
-                                Command="{Binding RefreshCommand}" Background="{DynamicResource Action}" Foreground="White"
-                                FontWeight="SemiBold" FontSize="15" BorderThickness="0"
-                                AutomationProperties.Name="Обновить список тестов"/>
-                    </StackPanel>
-
-                    <Border Height="2" Background="{DynamicResource Line}" Margin="0,0,0,18"/>
-
-                    <TextBlock Text="ФИО студента" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6"/>
-                    <Grid Margin="0,0,0,14">
-                        <TextBox Text="{Binding StudentName, UpdateSourceTrigger=PropertyChanged}" Height="44" Padding="12,0"
-                                 VerticalContentAlignment="Center"
-                                 FontSize="16"
-                                 x:Name="NameBox"
-                                 AutomationProperties.Name="ФИО студента"
-                                 AutomationProperties.HelpText="Введите полное ФИО">
-                            <TextBox.Style>
-                                <Style TargetType="TextBox">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-                                    <Setter Property="BorderThickness" Value="1"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsNameError}" Value="True">
-                                            <Setter Property="BorderBrush" Value="#EF4444"/>
-                                            <Setter Property="BorderThickness" Value="2"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBox.Style>
-                        </TextBox>
-                        <TextBlock Text="Введите ФИО"
-                                   FontSize="16" Foreground="{DynamicResource Muted}"
-                                   Padding="14,0,0,0" VerticalAlignment="Center"
-                                   IsHitTestVisible="False">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text, ElementName=NameBox}" Value="">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Grid>
-
-                    <TextBlock Text="Учебная группа" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,0,0,6"/>
-                    <Grid Margin="0,0,0,18">
-                        <TextBox Text="{Binding StudentGroup, UpdateSourceTrigger=PropertyChanged}" Height="44" Padding="12,0"
-                                 VerticalContentAlignment="Center"
-                                 FontSize="16"
-                                 x:Name="GroupBox"
-                                 AutomationProperties.Name="Учебная группа"
-                                 AutomationProperties.HelpText="Введите номер группы">
-                            <TextBox.Style>
-                                <Style TargetType="TextBox">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-                                    <Setter Property="BorderThickness" Value="1"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsGroupError}" Value="True">
-                                            <Setter Property="BorderBrush" Value="#EF4444"/>
-                                            <Setter Property="BorderThickness" Value="2"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBox.Style>
-                        </TextBox>
-                        <TextBlock Text="Введите группу"
-                                   FontSize="16" Foreground="{DynamicResource Muted}"
-                                   Padding="14,0,0,0" VerticalAlignment="Center"
-                                   IsHitTestVisible="False">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text, ElementName=GroupBox}" Value="">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Grid>
-
-                    <Button Content="Выход" Height="36"
-                            Command="{Binding ExitCommand}" Background="Transparent" Foreground="{DynamicResource Muted}"
-                            BorderThickness="0" FontWeight="Normal" FontSize="14"
-                            HorizontalAlignment="Left" Padding="0"
-                            AutomationProperties.Name="Выход из программы"/>
-                </StackPanel>
+                </Border>
             </ScrollViewer>
-
-            <!-- Divider -->
-            <Border Grid.Column="1" Width="1" Background="{DynamicResource Line}" Margin="0,0,16,0"/>
-
-            <!-- Right: test cards -->
-            <Grid Grid.Column="2">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <TextBlock Grid.Row="0" Text="Доступные тесты" FontSize="22" FontWeight="Bold"
-                           Foreground="{DynamicResource Ink}" Margin="0,0,0,14"/>
-
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                              AutomationProperties.Name="Список тестов">
-                    <ItemsControl ItemsSource="{Binding TestCards}" Margin="0,0,4,0">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Margin="0,0,0,14" Padding="20,18" HorizontalContentAlignment="Stretch"
-                                        Command="{Binding DataContext.SelectTestCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                        CommandParameter="{Binding Name}"
-                                        AutomationProperties.Name="{Binding Name}"
-                                        AutomationProperties.HelpText="Нажмите чтобы начать тест">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border x:Name="cardBorder" CornerRadius="12" Padding="20,18"
-                                                    BorderThickness="2" Cursor="Hand">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="{DynamicResource Success}"/>
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource Good}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsScheduled}" Value="True">
-                                                                <Setter Property="Background" Value="{DynamicResource Tint}"/>
-                                                                <Setter Property="BorderBrush" Value="#93B8E8"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Border Grid.Column="0" Width="44" Height="44" CornerRadius="22" Margin="0,0,16,0"
-                                                            HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                        <Border.Style>
-                                                            <Style TargetType="Border">
-                                                                <Setter Property="Background" Value="{DynamicResource Success}"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsScheduled}" Value="True">
-                                                                        <Setter Property="Background" Value="#93B8E8"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Border.Style>
-                                                        <TextBlock Foreground="{DynamicResource Ink}" FontWeight="Bold" FontSize="20"
-                                                                   HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                     <Setter Property="Text" Value="✔"/>
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsScheduled}" Value="True">
-                                                                             <Setter Property="Text" Value="⌛"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                    </Border>
-                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource Good}"/>
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsScheduled}" Value="True">
-                                                                            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                        <TextBlock FontSize="14" Margin="0,4,0,0">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-                                                                    <Setter Property="Text" Value="Доступен"/>
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsScheduled}" Value="True">
-                                                                            <Setter Property="Foreground" Value="#4A90D9"/>
-                                                                            <Setter Property="Text" Value="Запланирован"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                        <TextBlock FontSize="13" Foreground="#EF4444" Margin="0,3,0,0"
-                                                                   Text="{Binding TimeMinutes, StringFormat='Лимит: {0} мин'}">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Setter Property="Visibility" Value="Visible"/>
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding TimeMinutes}" Value="0">
-                                                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                    </StackPanel>
-                                                    <TextBlock Grid.Column="2" Text="{Binding ScheduleTime}" FontSize="18"
-                                                               FontWeight="Bold" Foreground="#4A90D9"
-                                                               VerticalAlignment="Center" Margin="12,0,0,0">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsScheduled}" Value="True">
-                                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
+            <Border MaxWidth="820" Padding="26" MaxHeight="620">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsConnected}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Content="Обновить" Command="{Binding RefreshCommand}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Выберите тест" FontWeight="Bold" FontSize="27"/>
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,14,0,18">
+                        <Button DockPanel.Dock="Right" Content="Изменить данные" Command="{Binding RestartCommand}" Foreground="{DynamicResource AccentText}" BorderThickness="0" Padding="10,4"/>
+                        <TextBlock FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding StudentName, Mode=OneWay}"/> · <Run Text="{Binding StudentGroup, Mode=OneWay}"/>
+                        </TextBlock>
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <TextBlock Style="{StaticResource EntryMessage}"/>
+                        <DockPanel Margin="0,15,0,0">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding TestCountText}" Foreground="{DynamicResource Muted}" FontSize="14"/>
+                            <TextBlock Foreground="{DynamicResource Good}" FontSize="14">
+                                ●  Подключено  <Run Text="{Binding ServerIp, Mode=OneWay}"/>:<Run Text="{Binding ServerPort, Mode=OneWay}"/>
+                            </TextBlock>
+                        </DockPanel>
+                    </StackPanel>
+                    <Grid>
+                        <TextBlock Text="Тестов пока нет. Когда преподаватель откроет тест, нажмите «Обновить»."
+                                   Foreground="{DynamicResource Muted}" FontSize="16" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding TestCards.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding TestCards}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button HorizontalContentAlignment="Stretch" Background="{DynamicResource Soft}" Padding="18,16" Margin="0,0,4,10"
+                                                Command="{Binding DataContext.SelectTestCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Background="{DynamicResource Action}" CornerRadius="7" VerticalAlignment="Center" Padding="17,10" x:Name="ActionArea">
+                                                    <TextBlock x:Name="ActionLabel" Text="Начать тест  →" Foreground="White"/>
+                                                </Border>
+                                                <StackPanel Margin="0,0,14,0">
+                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="19"/>
+                                                    <TextBlock FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" FontWeight="Normal">
+                                                        <Run x:Name="Availability" Text="Доступен"/>  ·  <Run x:Name="Limit" Text="{Binding TimeMinutes, Mode=OneWay, StringFormat='{}{0} мин'}"/>
                                                     </TextBlock>
-                                                </Grid>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="cardBorder" Property="BorderBrush" Value="{DynamicResource AccentText}"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </Grid>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Button>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding TimeMinutes}" Value="0"><Setter TargetName="Limit" Property="Text" Value="Без ограничения времени"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsScheduled}" Value="True">
+                                                <Setter TargetName="Availability" Property="Text" Value="{Binding ScheduleTime, Mode=OneWay, StringFormat='Начало в {0}'}"/>
+                                                <Setter TargetName="ActionArea" Property="Background" Value="{DynamicResource Tint}"/>
+                                                <Setter TargetName="ActionLabel" Property="Foreground" Value="{DynamicResource AccentText}"/>
+                                                <Setter TargetName="ActionLabel" Property="Text" Value="Перейти к ожиданию  →"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </Border>
         </Grid>
-
                 <!-- Wait -->
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="400"
                             Visibility="{Binding WaitVisibility}"

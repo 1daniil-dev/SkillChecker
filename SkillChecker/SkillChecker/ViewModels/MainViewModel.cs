@@ -108,7 +108,7 @@ namespace SkillChecker.ViewModels
             _serverPort = "9000";
             _studentName = "";
             _studentGroup = "";
-            _statusMessage = "Введите IP сервера и подключитесь";
+            _statusMessage = "";
             _isConnected = false;
             _testCountText = "";
             _isNameError = false;
