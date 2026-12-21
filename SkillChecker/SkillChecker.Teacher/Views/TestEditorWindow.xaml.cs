@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -44,8 +44,7 @@ namespace SkillChecker.Teacher.Views
             if (!File.Exists(filePath))
             {
                 MessageBox.Show("Тест не найден: " + testName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
-                DialogResult = false;
-                Close();
+                Loaded += (_, _) => Close();
                 return;
             }
 
@@ -70,8 +69,7 @@ namespace SkillChecker.Teacher.Views
             catch (Exception ex)
             {
                 MessageBox.Show("Не удалось прочитать тест: " + ex.Message, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
-                DialogResult = false;
-                Close();
+                Loaded += (_, _) => Close();
             }
         }
 
@@ -83,6 +81,15 @@ namespace SkillChecker.Teacher.Views
             Questions.Add(question);
             Renumber();
             QuestionList.SelectedItem = question;
+            QuestionList.ScrollIntoView(question);
+        }
+
+        private void QuestionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (e.OriginalSource == QuestionList)
+            {
+                QuestionScroll.ScrollToTop();
+            }
         }
 
         private void Renumber()
@@ -105,8 +112,10 @@ namespace SkillChecker.Teacher.Views
             {
                 return;
             }
+            int index = QuestionList.SelectedIndex;
             Questions.Remove(question);
             Renumber();
+            QuestionList.SelectedIndex = Math.Min(index, Questions.Count - 1);
         }
 
         private void AddOption_Click(object sender, RoutedEventArgs e)
@@ -142,12 +151,14 @@ namespace SkillChecker.Teacher.Views
             string name = NameBox.Text.Trim();
             if (name.Length == 0)
             {
+                NameBox.Focus();
                 ErrorText.Text = "Введите название теста";
                 return;
             }
             if (!IsValidName(name))
             {
-                ErrorText.Text = "Название содержит недопустимые символы";
+                NameBox.Focus();
+                ErrorText.Text = "Название недопустимо. Выберите другое название теста.";
                 return;
             }
             if (Questions.Count == 0)
@@ -163,6 +174,8 @@ namespace SkillChecker.Teacher.Views
                 if (error.Length > 0)
                 {
                     ErrorText.Text = error;
+                    QuestionList.SelectedIndex = i;
+                    QuestionList.ScrollIntoView(Questions[i]);
                     return;
                 }
                 questions.Add(ToQuestion(Questions[i]));
@@ -180,7 +193,15 @@ namespace SkillChecker.Teacher.Views
 
             JsonSerializerOptions options = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
             string json = JsonSerializer.Serialize(questions, options);
-            File.WriteAllText(filePath, json, Encoding.UTF8);
+            try
+            {
+                File.WriteAllText(filePath, json, Encoding.UTF8);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                ErrorText.Text = "Не удалось сохранить тест. " + ex.Message;
+                return;
+            }
 
             DialogResult = true;
             Close();
@@ -199,7 +220,7 @@ namespace SkillChecker.Teacher.Views
             {
                 return false;
             }
-            if (name == "test_settings")
+            if (name.Equals("test_settings", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
