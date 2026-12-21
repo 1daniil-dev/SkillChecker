@@ -1,8 +1,7 @@
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Text;
+﻿using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using SkillChecker.Common.Models;
 using SkillChecker.Teacher.Models;
 
@@ -10,106 +9,86 @@ namespace SkillChecker.Teacher.Views
 {
     public partial class TestPreviewWindow : Window
     {
-        private string _filePath;
-        private List<Question> _questions = new List<Question>();
-
-        public ObservableCollection<PreviewQuestion> Items { get; } = new ObservableCollection<PreviewQuestion>();
+        private readonly List<PreviewQuestion> _items = new List<PreviewQuestion>();
 
         public TestPreviewWindow(string testsFolder, string testName)
         {
             InitializeComponent();
             Title = "Предпросмотр — " + testName;
             TestNameText.Text = testName;
-            _filePath = Path.Combine(testsFolder, testName + ".json");
-            QuestionsList.ItemsSource = Items;
-            LoadQuestions();
-            BuildItems();
-        }
-
-        private void LoadQuestions()
-        {
-            if (!File.Exists(_filePath))
+            LoadQuestions(Path.Combine(testsFolder, testName + ".json"));
+            if (_items.Count == 0)
             {
-                MessageBox.Show("Тест не найден: " + _filePath, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
+                Workspace.Visibility = Visibility.Collapsed;
+                ShowCorrectBox.IsEnabled = false;
+                EmptyText.Visibility = Visibility.Visible;
                 return;
             }
 
+            QuestionsList.ItemsSource = _items;
+            QuestionsList.SelectedIndex = 0;
+        }
+
+        private void LoadQuestions(string path)
+        {
             try
             {
-                string json = File.ReadAllText(_filePath, Encoding.UTF8);
                 JsonSerializerOptions options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                List<Question>? list = JsonSerializer.Deserialize<List<Question>>(json, options);
-                if (list != null)
+                List<Question>? questions = JsonSerializer.Deserialize<List<Question>>(File.ReadAllText(path), options);
+                if (questions == null)
                 {
-                    _questions = list;
+                    return;
+                }
+                foreach (Question question in questions)
+                {
+                    if (question == null || question.Text == null ||
+                        (question.Type == QuestionTypes.Text ? question.AcceptableAnswers == null : question.Options == null) ||
+                        (question.Type == QuestionTypes.Multiple && question.CorrectAnswerIndices == null))
+                    {
+                        throw new InvalidDataException("Проверьте вопрос " + (_items.Count + 1));
+                    }
+                    _items.Add(new PreviewQuestion(question, _items.Count + 1));
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException || ex is InvalidDataException)
             {
-                MessageBox.Show("Не удалось прочитать тест: " + ex.Message, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
+                _items.Clear();
+                EmptyText.Text = "Не удалось открыть тест. " + ex.Message;
             }
         }
 
-        private void BuildItems()
+        private void QuestionChanged(object sender, SelectionChangedEventArgs e)
         {
-            bool showCorrect = ShowCorrectBox.IsChecked == true;
-            Items.Clear();
-
-            for (int i = 0; i < _questions.Count; i++)
+            int index = QuestionsList.SelectedIndex;
+            if (index < 0)
             {
-                Question question = _questions[i];
-                PreviewQuestion item = new PreviewQuestion();
-                item.Title = (i + 1) + ". " + question.Text;
+                return;
+            }
+            QuestionPanel.DataContext = _items[index];
+            PositionText.Text = $"Вопрос {index + 1} из {_items.Count}";
+            PreviousButton.IsEnabled = index > 0;
+            NextButton.IsEnabled = index < _items.Count - 1;
+            QuestionScroll.ScrollToTop();
+            QuestionsList.ScrollIntoView(_items[index]);
+        }
 
-                if (question.Type == QuestionTypes.Text)
-                {
-                    item.TypeHint = "Текстовый ввод";
-                    if (showCorrect)
-                    {
-                        item.AcceptableText = "Допустимые ответы: " + string.Join(", ", question.AcceptableAnswers);
-                        item.HasAcceptable = true;
-                    }
-                }
-                else
-                {
-                    if (question.Type == QuestionTypes.Multiple)
-                    {
-                        item.TypeHint = "Множественный выбор";
-                    }
-                    else
-                    {
-                        item.TypeHint = "Одиночный выбор";
-                    }
-
-                    for (int j = 0; j < question.Options.Count; j++)
-                    {
-                        PreviewOption option = new PreviewOption();
-                        char letter = (char)(1040 + j);
-                        option.DisplayText = letter + ") " + question.Options[j];
-
-                        if (showCorrect)
-                        {
-                            if (question.Type == QuestionTypes.Multiple)
-                            {
-                                option.IsCorrect = question.CorrectAnswerIndices.Contains(j);
-                            }
-                            else
-                            {
-                                option.IsCorrect = j == question.CorrectAnswerIndex;
-                            }
-                        }
-
-                        item.Options.Add(option);
-                    }
-                }
-
-                Items.Add(item);
+        private void ChooseOption(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.DataContext is PreviewOption option &&
+                QuestionsList.SelectedItem is PreviewQuestion question)
+            {
+                question.Select(option);
             }
         }
 
-        private void ShowCorrect_Changed(object sender, RoutedEventArgs e)
+        private void Previous_Click(object sender, RoutedEventArgs e)
         {
-            BuildItems();
+            QuestionsList.SelectedIndex--;
+        }
+
+        private void Next_Click(object sender, RoutedEventArgs e)
+        {
+            QuestionsList.SelectedIndex++;
         }
 
         private void Close_Click(object sender, RoutedEventArgs e)
