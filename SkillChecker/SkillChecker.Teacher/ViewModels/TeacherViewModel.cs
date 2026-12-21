@@ -284,6 +284,7 @@ namespace SkillChecker.Teacher.ViewModels
             }
         }
 
+        public string CertificateFingerprint => _server.CertificateFingerprint;
         public string TestsFolderPath { get => _server.TestsFolderPath; }
 
         public void Stop()
@@ -331,7 +332,7 @@ namespace SkillChecker.Teacher.ViewModels
 
         private void OnResultSubmitted(TestResult result, string fileName)
         {
-            Application.Current.Dispatcher.Invoke(() =>
+            Application.Current.Dispatcher.InvokeAsync(() =>
             {
                 Results.Insert(0, ToRow(result, fileName));
                 RefreshStats();

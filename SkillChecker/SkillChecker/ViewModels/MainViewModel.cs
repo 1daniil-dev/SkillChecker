@@ -87,6 +87,8 @@ namespace SkillChecker.ViewModels
         public MainViewModel()
         {
             _clientService = new ClientService();
+            var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            _clientService.StatusChanged += message => dispatcher.InvokeAsync(() => ConnectionNotice = message);
             _questions = new List<Question>();
             _selectedAnswers = new List<List<int>>();
             _textAnswers = new List<string>();
@@ -200,6 +202,27 @@ namespace SkillChecker.ViewModels
         {
             get => _studentGroup;
             set { _studentGroup = value; IsGroupError = false; OnPropertyChanged(); }
+        }
+
+        private bool _busy;
+        public bool Busy
+        {
+            get => _busy;
+            private set { _busy = value; OnPropertyChanged(); }
+        }
+
+        private string _connectionNotice = "";
+        public string ConnectionNotice
+        {
+            get => _connectionNotice;
+            private set { _connectionNotice = value; OnPropertyChanged(); }
+        }
+
+        public void Close()
+        {
+            _testTimer.Stop();
+            _waitTimer.Stop();
+            _clientService.Dispose();
         }
 
         public string StatusMessage

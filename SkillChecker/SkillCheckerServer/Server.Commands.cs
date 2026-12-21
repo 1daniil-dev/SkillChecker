@@ -1,180 +1,99 @@
-﻿using System.Globalization;
-using SkillChecker.Common.Models;
+﻿using SkillChecker.Common.Models;
 using SkillChecker.Common.Protocol;
 
 namespace SkillCheckerServer
 {
     public partial class Server
     {
-        private string ProcessCommand(string command, string[] parts, string clientEndPoint)
+        private ProtocolMessage ProcessCommand(ProtocolMessage request)
         {
+            if (request.Type == ProtocolMessage.Hello || request.Type == ProtocolMessage.Ping)
+                return request.Reply(request.Type, true);
+
+            if (request.Type == Commands.SubmitAnswers)
+                return Submit(request, request.Body<Submission>());
+
             lock (_stateLock)
             {
                 LoadSettings();
-
-                if (command == Commands.GetTests)
+                ReloadTestsIfNeeded();
+                if (request.Type == Commands.GetTests)
                 {
-                    ReloadTestsIfNeeded();
-                    string testNames = "";
-                    foreach (KeyValuePair<string, List<Question>> kvp in _tests)
+                    var tests = new List<TestListing>();
+                    foreach (string name in _tests.Keys)
                     {
-                        if (_testSettings.ContainsKey(kvp.Key) && !_testSettings[kvp.Key].Visible)
-                        {
-                            continue;
-                        }
-                        if (testNames.Length > 0) testNames += "|";
-                        testNames += kvp.Key;
+                        _testSettings.TryGetValue(name, out var settings);
+                        if (settings?.Visible != false)
+                            tests.Add(new TestListing(name, settings?.StartTime, settings?.TimeMinutes ?? 0));
                     }
-                    return ProtocolHelper.BuildMessage(Commands.TestsList, testNames);
+                    return request.Reply(Commands.TestsList, tests);
                 }
 
-                if (command == Commands.GetTestSettings)
+                if (request.Type != Commands.GetTest)
+                    return request.Error("Неизвестная команда.");
+
+                string testName = request.Body<string>();
+                _testSettings.TryGetValue(testName, out var config);
+                if (!_tests.TryGetValue(testName, out var questions) || config?.Visible == false)
+                    return request.Error("Тест недоступен.");
+
+                var views = new List<QuestionView>();
+                DateTime? waitUntil = config?.StartTime > DateTime.Now ? config.StartTime : null;
+                if (waitUntil == null)
                 {
-                    ReloadTestsIfNeeded();
-                    string settingsData = "";
-                    foreach (KeyValuePair<string, TestSettings> kvp in _testSettings)
+                    foreach (Question question in questions)
                     {
-                        if (!kvp.Value.Visible)
-                        {
-                            continue;
-                        }
-                        if (settingsData.Length > 0) settingsData += "|";
-                        string startTime = kvp.Value.StartTime != null ? kvp.Value.StartTime.Value.ToString("o") : "";
-                        settingsData += kvp.Key + "|" + startTime + "|" + kvp.Value.TimeMinutes.ToString();
+                        views.Add(new QuestionView { Text = question.Text, Type = question.Type, Options = question.Options });
                     }
-                    return ProtocolHelper.BuildMessage(Commands.TestSettingsList, settingsData);
                 }
-
-                if (command == Commands.GetTest && parts.Length >= 2)
-                {
-                    string testName = parts[1];
-                    if (_tests.ContainsKey(testName))
-                    {
-                        if (_testSettings.ContainsKey(testName) && !_testSettings[testName].Visible)
-                        {
-                            return ProtocolHelper.BuildMessage(Commands.Error, "Тест недоступен");
-                        }
-
-                        TestSettings? settings = _testSettings.ContainsKey(testName) ? _testSettings[testName] : null;
-                        if (settings != null && settings.StartTime != null && DateTime.Now < settings.StartTime.Value)
-                        {
-                            string timeMinutes = settings.TimeMinutes.ToString();
-                            return ProtocolHelper.BuildMessage(Commands.StartWait, settings.StartTime.Value.ToString("o"), timeMinutes);
-                        }
-
-                        string json = ProtocolHelper.SerializeQuestionsWithoutAnswers(_tests[testName]);
-
-                        int timeMinutesValue = 0;
-                        if (settings != null) timeMinutesValue = settings.TimeMinutes;
-
-                        return ProtocolHelper.BuildMessage(Commands.TestData, json, timeMinutesValue.ToString());
-                    }
-                    return ProtocolHelper.BuildMessage(Commands.Error, "Тест не найден");
-                }
-
-                if (command == Commands.CheckStart && parts.Length >= 2)
-                {
-                    string testName = parts[1];
-                    if (!_tests.ContainsKey(testName))
-                    {
-                        return ProtocolHelper.BuildMessage(Commands.Error, "Тест не найден");
-                    }
-                    if (_testSettings.ContainsKey(testName) && !_testSettings[testName].Visible)
-                    {
-                        return ProtocolHelper.BuildMessage(Commands.Error, "Тест недоступен");
-                    }
-                    TestSettings? settings = _testSettings.ContainsKey(testName) ? _testSettings[testName] : null;
-                    if (settings == null || settings.StartTime == null || DateTime.Now >= settings.StartTime.Value)
-                    {
-                        return ProtocolHelper.BuildMessage(Commands.StartOk);
-                    }
-                    string timeMinutes = settings.TimeMinutes.ToString();
-                    return ProtocolHelper.BuildMessage(Commands.StartWait, settings.StartTime.Value.ToString("o"), timeMinutes);
-                }
-
-                if (command == Commands.SubmitAnswers && parts.Length >= 5)
-                {
-                    string studentName = parts[1];
-                    string group = parts[2];
-                    string testName = parts[3];
-                    string answersStr = parts[4];
-
-                    if (!_tests.ContainsKey(testName))
-                    {
-                        return ProtocolHelper.BuildMessage(Commands.Error, "Тест не найден");
-                    }
-
-                    List<Question> questions = _tests[testName];
-                    List<List<int>> selectedAnswers = new List<List<int>>();
-                    List<string> textAnswers = new List<string>();
-
-                    string[] answerParts = answersStr.Split(',');
-                    for (int i = 0; i < answerParts.Length; i++)
-                    {
-                        List<int> questionAnswers = new List<int>();
-                        string textAnswer = "";
-                        if (ProtocolHelper.IsEncodedTextAnswer(answerParts[i]))
-                        {
-                            textAnswer = ProtocolHelper.DecodeTextAnswer(answerParts[i]);
-                        }
-                        else
-                        {
-                            string[] subParts = answerParts[i].Split(';');
-                            for (int j = 0; j < subParts.Length; j++)
-                            {
-                                if (int.TryParse(subParts[j], out int val))
-                                {
-                                    questionAnswers.Add(val);
-                                }
-                                else
-                                {
-                                    questionAnswers.Add(-1);
-                                }
-                            }
-                        }
-                        selectedAnswers.Add(questionAnswers);
-                        textAnswers.Add(textAnswer);
-                    }
-
-                    TestResult result = CalculateResult(studentName, group, testName, questions, selectedAnswers, textAnswers);
-
-                    Log("Результат: " + studentName + " (" + group + ") — " + result.Score + "% (" + result.CorrectAnswers + "/" + result.TotalQuestions + ") " + testName);
-
-                    string savedFileName = SaveResultToFile(result);
-                    SaveResultToDb(result, savedFileName);
-                    ResultSubmitted?.Invoke(result, savedFileName);
-
-                    string correctIndices = "";
-                    for (int i = 0; i < questions.Count; i++)
-                    {
-                        if (i > 0) correctIndices += ",";
-                        if (questions[i].Type == QuestionTypes.Text)
-                        {
-                            correctIndices += ProtocolHelper.EncodeAcceptableAnswers(questions[i].AcceptableAnswers);
-                        }
-                        else if (questions[i].Type == QuestionTypes.Multiple && questions[i].CorrectAnswerIndices.Count > 0)
-                        {
-                            for (int j = 0; j < questions[i].CorrectAnswerIndices.Count; j++)
-                            {
-                                if (j > 0) correctIndices += ";";
-                                correctIndices += questions[i].CorrectAnswerIndices[j].ToString();
-                            }
-                        }
-                        else
-                        {
-                            correctIndices += questions[i].CorrectAnswerIndex.ToString();
-                        }
-                    }
-
-                    return ProtocolHelper.BuildMessage(Commands.Result,
-                        result.Score.ToString(CultureInfo.InvariantCulture),
-                        result.CorrectAnswers.ToString(),
-                        result.TotalQuestions.ToString(),
-                        correctIndices);
-                }
-
-                return ProtocolHelper.BuildMessage(Commands.Error, "Неизвестная команда");
+                return request.Reply(Commands.TestData, new TestContent(views, waitUntil, config?.TimeMinutes ?? 0));
             }
+        }
+
+        private ProtocolMessage Submit(ProtocolMessage request, Submission data)
+        {
+            if (string.IsNullOrWhiteSpace(data.StudentName) || string.IsNullOrWhiteSpace(data.Group) ||
+                string.IsNullOrWhiteSpace(data.TestName) || data.Answers == null || data.TextAnswers == null)
+                return request.Error("Не заполнены данные работы.");
+
+            TestResult result;
+            var graded = new List<GradedAnswer>();
+            lock (_stateLock)
+            {
+                LoadSettings();
+                _testSettings.TryGetValue(data.TestName, out var settings);
+                if (!_tests.TryGetValue(data.TestName, out var questions) || settings?.Visible == false ||
+                    settings?.StartTime > DateTime.Now)
+                    return request.Error("Тест недоступен.");
+                if (data.Answers.Count != questions.Count || data.TextAnswers.Count != questions.Count)
+                    return request.Error("Число ответов не совпадает с числом вопросов.");
+
+                for (int i = 0; i < questions.Count; i++)
+                {
+                    var values = data.Answers[i];
+                    var question = questions[i];
+                    if (values == null || data.TextAnswers[i] == null ||
+                        (question.Type == QuestionTypes.Single && values.Count > 1) ||
+                        values.Exists(index => index < 0 || index >= question.Options.Count) ||
+                        new HashSet<int>(values).Count != values.Count)
+                        return request.Error("Некорректный ответ на вопрос " + (i + 1));
+                }
+
+                result = CalculateResult(data.StudentName, data.Group, data.TestName, questions, data.Answers, data.TextAnswers);
+                for (int i = 0; i < questions.Count; i++)
+                {
+                    var q = questions[i];
+                    var indices = new List<int>();
+                    if (q.Type == QuestionTypes.Multiple) indices.AddRange(q.CorrectAnswerIndices);
+                    else if (q.Type != QuestionTypes.Text) indices.Add(q.CorrectAnswerIndex);
+                    graded.Add(new GradedAnswer(result.Answers[i].IsCorrect, indices, result.Answers[i].AcceptableAnswers));
+                }
+            }
+
+            string file = SaveResultToFile(result);
+            SaveResultToDb(result, file);
+            ResultSubmitted?.Invoke(result, file);
+            return request.Reply(Commands.Result, new Grade(result.Score, result.CorrectAnswers, graded));
         }
     }
 }

@@ -95,7 +95,9 @@ namespace SkillCheckerServer
 
             string safeName = SanitizeFileName(result.StudentName.Replace(" ", "_"));
             string safeTest = SanitizeFileName(result.TestName);
-            string fileName = "result_" + safeName + "_" + safeTest + "_" + result.Date.ToString("yyyyMMdd_HHmmss") + ".json";
+            if (safeName.Length > 40) safeName = safeName.Substring(0, 40);
+            if (safeTest.Length > 40) safeTest = safeTest.Substring(0, 40);
+            string fileName = $"result_{safeName}_{safeTest}_{result.Date:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}.json";
 
             JsonSerializerOptions options = new JsonSerializerOptions
             {

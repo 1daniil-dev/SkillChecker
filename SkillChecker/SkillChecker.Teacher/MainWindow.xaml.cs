@@ -12,6 +12,13 @@ namespace SkillChecker.Teacher
     {
         private TeacherViewModel _viewModel;
 
+        private void ShowCertificate(object sender, RoutedEventArgs e)
+        {
+            Desktop.NoticeWindow.Present("Сверьте этот отпечаток SHA-256 с экраном учащегося перед первым подключением.\n\n" +
+                Common.Protocol.SecureChannel.Display(_viewModel.CertificateFingerprint), "Сертификат преподавателя",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         private void ToggleTheme(object sender, RoutedEventArgs e)
         {
             Desktop.Theme.Toggle();

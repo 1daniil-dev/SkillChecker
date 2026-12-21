@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Common.Models;
 using SkillChecker.Models;
 using SkillChecker.Services;
@@ -7,8 +8,10 @@ namespace SkillChecker.ViewModels
 {
     public partial class MainViewModel
     {
-        private void ExecuteConnect(object? parameter)
+        private async void ExecuteConnect(object? parameter)
         {
+            if (Busy) return;
+            Busy = true;
             try
             {
                 StatusMessage = "";
@@ -23,28 +26,50 @@ namespace SkillChecker.ViewModels
                 if (!ValidateIpAndPort())
                     return;
 
-                _clientService.ServerIp = _serverIp.Trim();
-                if (int.TryParse(_serverPort, out int port))
-                {
-                    _clientService.ServerPort = port;
-                }
-
-                List<string> tests = _clientService.GetTestList();
-                TestNames = tests;
-
-                List<ScheduledTest> scheduled = _clientService.GetScheduledTests();
-                ScheduledTests = scheduled;
-
-                BuildTestCards(tests, scheduled);
-
+                string host = System.Net.IPAddress.Parse(_serverIp.Trim()).ToString();
+                if (!int.TryParse(_serverPort, out int port)) return;
+                ApplyCatalog(await _clientService.ConnectAsync(host, port, ConfirmCertificate));
                 IsConnected = true;
             }
             catch (Exception ex)
             {
+                _clientService.Disconnect();
                 IsConnected = false;
                 TestCountText = "";
                 StatusMessage = "Ошибка подключения: " + ex.Message;
             }
+            finally
+            {
+                Busy = false;
+            }
+        }
+
+        private static bool ConfirmCertificate(string fingerprint, bool changed)
+        {
+            string message = changed ? "Сертификат изменился. Соединение остановлено. Если преподаватель не менял сертификат, выберите «Нет».\n\n" : "";
+            message += "Сверьте все группы цифр и букв с преподавателем. В его приложении откройте «Обзор» → «Сертификат».\n\n" +
+                fingerprint + "\n\nОтпечатки совпадают? Доверять этому сертификату?";
+            return Desktop.NoticeWindow.Present(message, "Проверка сертификата", MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) == MessageBoxResult.Yes;
+        }
+
+        private void ApplyCatalog(List<TestListing> entries)
+        {
+            var names = new List<string>();
+            var schedule = new List<ScheduledTest>();
+            foreach (var entry in entries)
+            {
+                names.Add(entry.Name);
+                schedule.Add(new ScheduledTest
+                {
+                    Name = entry.Name,
+                    TimeMinutes = entry.TimeMinutes,
+                    ScheduledTime = entry.StartTime ?? DateTime.MinValue
+                });
+            }
+            TestNames = names;
+            ScheduledTests = schedule;
+            BuildTestCards(names, schedule);
         }
 
         private bool ValidateIpAndPort()
@@ -86,23 +111,22 @@ namespace SkillChecker.ViewModels
             return _isConnected;
         }
 
-        private void ExecuteRefresh(object? parameter)
+        private async void ExecuteRefresh(object? parameter)
         {
+            if (Busy) return;
+            Busy = true;
             try
             {
-                List<string> tests = _clientService.GetTestList();
-                TestNames = tests;
-
-                List<ScheduledTest> scheduled = _clientService.GetScheduledTests();
-                ScheduledTests = scheduled;
-
-                BuildTestCards(tests, scheduled);
-
+                ApplyCatalog(await _clientService.GetTestsAsync());
                 StatusMessage = "";
             }
             catch (Exception ex)
             {
                 StatusMessage = "Ошибка обновления: " + ex.Message;
+            }
+            finally
+            {
+                Busy = false;
             }
         }
 
@@ -211,6 +235,9 @@ namespace SkillChecker.ViewModels
 
         private void ExecuteRestart(object? parameter)
         {
+            if (Busy) return;
+            _clientService.Disconnect();
+            ConnectionNotice = "";
             _waitTimer.Stop();
             _testTimer.Stop();
             _selectedAnswers = new List<List<int>>();

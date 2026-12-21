@@ -7,11 +7,13 @@ namespace SkillChecker.ViewModels
 {
     public partial class MainViewModel
     {
-        private void StartTestByName(string testName)
+        private async void StartTestByName(string testName)
         {
+            if (Busy) return;
+            Busy = true;
             try
             {
-                TestQuestionsResult testResult = _clientService.GetTestQuestions(testName);
+                TestQuestionsResult testResult = await _clientService.GetTestQuestionsAsync(testName);
 
                 if (testResult.IsWaiting)
                 {
@@ -56,6 +58,11 @@ namespace SkillChecker.ViewModels
             catch (Exception ex)
             {
                 StatusMessage = ex.Message;
+                AppState = AppState.Auth;
+            }
+            finally
+            {
+                Busy = false;
             }
         }
 
