@@ -16,18 +16,65 @@
                 </Style>
             </DockPanel.Style>
             <Button DockPanel.Dock="Right" Style="{StaticResource ThemeButton}" Click="ToggleTheme" Margin="8,4"/>
-        <Menu VerticalAlignment="Center" Background="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" FontSize="14" Padding="4,2">
-            <MenuItem Header="Действия" Padding="8,4">
-                <MenuItem Header="Начать заново" Command="{Binding RestartCommand}" InputGestureText="Ctrl+R"/>
-                <Separator/>
-                <MenuItem Header="Выход" Command="{Binding ExitCommand}" InputGestureText="Alt+F4"/>
-            </MenuItem>
-            <MenuItem Header="Справка" Padding="8,4">
-                <MenuItem Header="Горячие клавиши" Click="ShowHotkeys_Click"/>
-                <Separator/>
-                <MenuItem Header="О программе" Click="ShowAbout_Click"/>
-            </MenuItem>
-        </Menu>
+            <Menu VerticalAlignment="Center" Background="Transparent" FontSize="14" Padding="8,2">
+                <Menu.Resources>
+                    <Style TargetType="MenuItem">
+                        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                        <Setter Property="Padding" Value="12,8"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="MenuItem">
+                                    <Border x:Name="Item" CornerRadius="6" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="Shortcut" Grid.Column="1" Text="{TemplateBinding InputGestureText}"
+                                                       Margin="24,0,0,0" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                                            <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding ElementName=Item}"
+                                                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                                   AllowsTransparency="True" Focusable="False">
+                                                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
+                                                        BorderThickness="1" CornerRadius="9" Padding="5" Margin="0,4,0,0" MinWidth="208">
+                                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                                                </Border>
+                                            </Popup>
+                                        </Grid>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="InputGestureText" Value="">
+                                            <Setter TargetName="Shortcut" Property="Visibility" Value="Collapsed"/>
+                                        </Trigger>
+                                        <Trigger Property="Role" Value="TopLevelHeader">
+                                            <Setter TargetName="Shortcut" Property="Visibility" Value="Collapsed"/>
+                                        </Trigger>
+                                        <Trigger Property="IsHighlighted" Value="True">
+                                            <Setter TargetName="Item" Property="Background" Value="{DynamicResource Soft}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSubmenuOpen" Value="True">
+                                            <Setter TargetName="Item" Property="Background" Value="{DynamicResource Tint}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource AccentText}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="Item" Property="Opacity" Value="0.55"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Menu.Resources>
+                <MenuItem Header="Действия">
+                    <MenuItem Header="Начать заново" Command="{Binding RestartCommand}"/>
+                    <MenuItem Header="Выход" Command="{Binding ExitCommand}" InputGestureText="Alt+F4"/>
+                </MenuItem>
+                <MenuItem Header="Справка">
+                    <MenuItem Header="Горячие клавиши" Click="ShowHotkeys_Click"/>
+                    <MenuItem Header="О программе" Click="ShowAbout_Click"/>
+                </MenuItem>
+            </Menu>
         </DockPanel>
 
     <Grid Margin="20">
