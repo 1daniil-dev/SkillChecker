@@ -12,12 +12,17 @@ namespace SkillChecker.Services
         public event Action<string>? StatusChanged;
         public event Action? SettingsChanged;
 
+        private static string PinPath(string host, int port) =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "SkillChecker", "Teachers", host + "_" + port + ".sha256");
+
+        public static bool HasSavedCertificate(DiscoveredServer server) =>
+            File.Exists(PinPath(server.Host, server.Port));
+
         public async Task<List<TestListing>> ConnectAsync(string host, int port, Func<string, bool, bool> confirm)
         {
             Disconnect();
-            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SkillChecker", "Teachers");
-            string path = Path.Combine(folder, host + "_" + port + ".sha256");
+            string path = PinPath(host, port);
             string? known = File.Exists(path) ? File.ReadAllText(path).Trim() : null;
             try
             {
@@ -29,7 +34,7 @@ namespace SkillChecker.Services
                 if (!confirm(SecureChannel.Display(ex.Fingerprint), known != null))
                     throw new InvalidOperationException("Сертификат не подтверждён. Подключение отменено.");
                 var tests = await OpenAsync(host, port, ex.Fingerprint);
-                Directory.CreateDirectory(folder);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.WriteAllText(path, ex.Fingerprint);
                 return tests;
             }

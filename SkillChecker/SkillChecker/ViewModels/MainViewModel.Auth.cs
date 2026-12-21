@@ -23,17 +23,34 @@ namespace SkillChecker.ViewModels
                     return;
                 }
 
-                if (!ValidateIpAndPort())
+                string host;
+                int port;
+                if (_manual)
+                {
+                    if (!ValidateIpAndPort() || !int.TryParse(_serverPort, out port)) return;
+                    host = System.Net.IPAddress.Parse(_serverIp.Trim()).ToString();
+                }
+                else if (SelectedServer != null)
+                {
+                    host = SelectedServer.Host;
+                    port = SelectedServer.Port;
+                }
+                else
+                {
+                    StatusMessage = _search != null ? "Дождитесь окончания поиска." : "Выберите сервер преподавателя.";
                     return;
+                }
 
-                string host = System.Net.IPAddress.Parse(_serverIp.Trim()).ToString();
-                if (!int.TryParse(_serverPort, out int port)) return;
-                ApplyCatalog(await _clientService.ConnectAsync(host, port, ConfirmCertificate));
+                ApplyCatalog(_ready ? await _clientService.GetTestsAsync() :
+                    await _clientService.ConnectAsync(host, port, ConfirmCertificate));
+                _ready = false;
                 IsConnected = true;
             }
             catch (Exception ex)
             {
                 _clientService.Disconnect();
+                ResetDiscovery();
+                if (!_manual) DiscoveryStatus = "Сервер преподавателя";
                 IsConnected = false;
                 TestCountText = "";
                 StatusMessage = "Ошибка подключения: " + ex.Message;
@@ -278,6 +295,7 @@ namespace SkillChecker.ViewModels
             IsNameError = false;
             IsGroupError = false;
             AppState = AppState.Auth;
+            _ = SearchAsync();
         }
 
         private void ExecuteExit(object? parameter)
