@@ -279,24 +279,10 @@ namespace SkillChecker.Teacher.ViewModels
             set
             {
                 _selectedResult = value;
-                OnPropertyChanged();
-                OnPropertyChanged("SelectedResultTitle");
                 BuildAnswerRows(_selectedResult);
+                OnPropertyChanged();
             }
         }
-
-        public string SelectedResultTitle
-        {
-            get
-            {
-                if (_selectedResult == null)
-                {
-                    return "";
-                }
-                return "Ответы: " + _selectedResult.StudentName + " — " + _selectedResult.TestName;
-            }
-        }
-
 
         public string TestsFolderPath { get => _server.TestsFolderPath; }
 
