@@ -90,7 +90,7 @@ namespace SkillChecker.Teacher.Views
 
         private void Remove_Click(object sender, RoutedEventArgs e)
         {
-            MessageBoxResult answer = MessageBox.Show("Сбросить настройки теста «" + _testName + "»? Тест станет виден учащимся без расписания и ограничения времени.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Сбросить настройки теста «" + _testName + "»? Тест станет виден учащимся без расписания и ограничения времени.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;

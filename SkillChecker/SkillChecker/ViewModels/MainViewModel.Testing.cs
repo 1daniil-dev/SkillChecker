@@ -305,7 +305,7 @@ namespace SkillChecker.ViewModels
 
         private void ExecuteCancelTest(object? parameter)
         {
-            MessageBoxResult result = MessageBox.Show(
+            MessageBoxResult result = SkillChecker.Desktop.NoticeWindow.Present(
                 "Вы уверены? Ответы не будут сохранены.",
                 "Выход из теста",
                 MessageBoxButton.YesNo,

@@ -156,7 +156,7 @@ namespace SkillChecker.Teacher.ViewModels
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Не удалось запустить сервер: " + ex.Message, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
+                SkillChecker.Desktop.NoticeWindow.Present("Не удалось запустить сервер: " + ex.Message, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -676,7 +676,7 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            MessageBoxResult answer = MessageBox.Show("Удалить результат «" + SelectedResult.StudentName + " — " + SelectedResult.TestName + "»?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Удалить результат «" + SelectedResult.StudentName + " — " + SelectedResult.TestName + "»?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;
@@ -899,18 +899,18 @@ namespace SkillChecker.Teacher.ViewModels
 
             if (list.Count == 0)
             {
-                MessageBox.Show("Нет результатов для экспорта", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
+                SkillChecker.Desktop.NoticeWindow.Present("Нет результатов для экспорта", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             byte[] bytes = ExcelExportService.BuildExcel(list);
             File.WriteAllBytes(dialog.FileName, bytes);
-            MessageBox.Show("Сохранено: " + dialog.FileName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
+            SkillChecker.Desktop.NoticeWindow.Present("Сохранено: " + dialog.FileName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void ClearResults()
         {
-            MessageBoxResult answer = MessageBox.Show("Удалить все результаты? Действие необратимо.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Удалить все результаты? Действие необратимо.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;
@@ -943,7 +943,7 @@ namespace SkillChecker.Teacher.ViewModels
 
         private void DeleteTest(TestInfo test)
         {
-            MessageBoxResult answer = MessageBox.Show("Удалить тест «" + test.Name + "»?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Удалить тест «" + test.Name + "»?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;

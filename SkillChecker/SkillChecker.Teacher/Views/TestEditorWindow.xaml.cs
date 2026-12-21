@@ -43,7 +43,7 @@ namespace SkillChecker.Teacher.Views
             string filePath = Path.Combine(_testsFolder, testName + ".json");
             if (!File.Exists(filePath))
             {
-                MessageBox.Show("Тест не найден: " + testName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
+                SkillChecker.Desktop.NoticeWindow.Present("Тест не найден: " + testName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
                 Loaded += (_, _) => Close();
                 return;
             }
@@ -68,7 +68,7 @@ namespace SkillChecker.Teacher.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Не удалось прочитать тест: " + ex.Message, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
+                SkillChecker.Desktop.NoticeWindow.Present("Не удалось прочитать тест: " + ex.Message, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
                 Loaded += (_, _) => Close();
             }
         }
@@ -184,7 +184,7 @@ namespace SkillChecker.Teacher.Views
             string filePath = Path.Combine(_testsFolder, name + ".json");
             if (_isNew && File.Exists(filePath))
             {
-                MessageBoxResult answer = MessageBox.Show("Тест «" + name + "» уже существует. Перезаписать?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Тест «" + name + "» уже существует. Перезаписать?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (answer != MessageBoxResult.Yes)
                 {
                     return;
