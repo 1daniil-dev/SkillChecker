@@ -10,6 +10,7 @@ namespace SkillChecker.Services
     {
         private ProtocolClient? _client;
         public event Action<string>? StatusChanged;
+        public event Action? SettingsChanged;
 
         public async Task<List<TestListing>> ConnectAsync(string host, int port, Func<string, bool, bool> confirm)
         {
@@ -41,6 +42,10 @@ namespace SkillChecker.Services
             client.StatusChanged += status =>
             {
                 if (client == _client) StatusChanged?.Invoke(status);
+            };
+            client.SettingsChanged += () =>
+            {
+                if (client == _client) SettingsChanged?.Invoke();
             };
             return GetTestsAsync();
         }

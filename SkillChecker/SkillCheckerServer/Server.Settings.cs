@@ -129,6 +129,7 @@ namespace SkillCheckerServer
 
                 string json = JsonSerializer.Serialize(data, options);
                 File.WriteAllText(_settingsFile, json, Encoding.UTF8);
+                SettingsChanged?.Invoke();
             }
         }
 

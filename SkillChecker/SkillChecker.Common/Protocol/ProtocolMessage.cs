@@ -12,6 +12,7 @@ namespace SkillChecker.Common.Protocol
     {
         public const int CurrentVersion = 2;
         public const string Hello = "HELLO";
+        public const string SettingsChanged = "SETTINGS_CHANGED";
         public const string Ping = "PING";
         private static readonly JsonSerializerOptions Options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 

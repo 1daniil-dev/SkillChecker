@@ -111,6 +111,12 @@ namespace SkillChecker.ViewModels
             return _isConnected;
         }
 
+        private void RefreshSchedule()
+        {
+            if (IsConnected && !Busy && (AppState == AppState.Auth || AppState == AppState.Wait))
+                ExecuteRefresh(null);
+        }
+
         private async void ExecuteRefresh(object? parameter)
         {
             if (Busy) return;
@@ -119,6 +125,25 @@ namespace SkillChecker.ViewModels
             {
                 ApplyCatalog(await _clientService.GetTestsAsync());
                 StatusMessage = "";
+                if (AppState == AppState.Wait)
+                {
+                    var item = ScheduledTests.Find(entry => entry.Name == WaitTestName);
+                    if (item == null)
+                    {
+                        _waitTimer.Stop();
+                        AppState = AppState.Auth;
+                        StatusMessage = "Преподаватель закрыл доступ к тесту.";
+                    }
+                    else if (item.ScheduledTime <= DateTime.Now)
+                    {
+                        WaitTimeText = "Тест доступен";
+                        UpdateWaitCountdown(item.ScheduledTime);
+                    }
+                    else
+                    {
+                        ShowWaitScreen(item.Name, item.ScheduledTime, item.TimeMinutes);
+                    }
+                }
             }
             catch (Exception ex)
             {

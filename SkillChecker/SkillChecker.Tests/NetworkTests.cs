@@ -84,6 +84,18 @@ namespace SkillChecker.Tests
         }
 
         [Fact]
+        public async Task SettingsChanged_ArrivesWithoutClientPoll()
+        {
+            using var client = Connect();
+            var notified = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            client.SettingsChanged += () => notified.TrySetResult();
+            await client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList);
+            _server.SaveTestSettings(TestName, null, 0, false);
+            await notified.Task.WaitAsync(TimeSpan.FromSeconds(4));
+            Assert.Empty(await client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList));
+        }
+
+        [Fact]
         public async Task Heartbeat_ReconnectsAfterServerRestart()
         {
             int port = _server.Port;

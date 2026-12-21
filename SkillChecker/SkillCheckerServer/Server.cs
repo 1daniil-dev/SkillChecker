@@ -1,7 +1,7 @@
 ﻿using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
-using System.Security.Authentication;
+using System.Threading.Channels;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using SkillChecker.Common.Models;
@@ -12,6 +12,7 @@ namespace SkillCheckerServer
 {
     public partial class Server
     {
+        private event Action? SettingsChanged;
         private readonly TcpListener _listener;
         private CancellationTokenSource? _shutdown;
         private readonly SemaphoreSlim _connections = new SemaphoreSlim(128);
@@ -126,6 +127,8 @@ namespace SkillCheckerServer
 
         private async Task HandleClientAsync(TcpClient client, X509Certificate2 certificate, CancellationToken token)
         {
+            var changes = Channel.CreateBounded<bool>(1);
+            void Notify() => changes.Writer.TryWrite(true);
             try
             {
                 using var tls = new SslStream(client.GetStream());
@@ -137,10 +140,19 @@ namespace SkillCheckerServer
                     AllowTlsResume = false
                 }, timeout.Token).ConfigureAwait(false);
                 bool ready = false;
+                Task<bool> changed = changes.Reader.WaitToReadAsync(token).AsTask();
                 while (!token.IsCancellationRequested)
                 {
                     timeout.CancelAfter(TimeSpan.FromSeconds(ready ? 35 : 10));
-                    var request = await ProtocolMessage.ReadAsync(tls, timeout.Token).ConfigureAwait(false);
+                    Task<ProtocolMessage> read = ProtocolMessage.ReadAsync(tls, timeout.Token);
+                    while (ready && await Task.WhenAny(read, changed).ConfigureAwait(false) == changed)
+                    {
+                        await changed.ConfigureAwait(false);
+                        changes.Reader.TryRead(out _);
+                        await ProtocolMessage.Request(ProtocolMessage.SettingsChanged, true).SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                        changed = changes.Reader.WaitToReadAsync(token).AsTask();
+                    }
+                    var request = await read.ConfigureAwait(false);
                     timeout.CancelAfter(TimeSpan.FromSeconds(15));
                     if (request.Version != ProtocolMessage.CurrentVersion || (!ready && request.Type != ProtocolMessage.Hello))
                     {
@@ -162,6 +174,7 @@ namespace SkillCheckerServer
                         response = request.Error("Сервер не смог обработать запрос.");
                     }
                     await response.SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                    if (!ready) SettingsChanged += Notify;
                     ready = true;
                 }
             }
@@ -172,6 +185,8 @@ namespace SkillCheckerServer
             }
             finally
             {
+                SettingsChanged -= Notify;
+                changes.Writer.TryComplete();
                 client.Dispose();
                 _connections.Release();
             }

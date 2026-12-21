@@ -88,7 +88,12 @@ namespace SkillChecker.ViewModels
         {
             _clientService = new ClientService();
             var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-            _clientService.StatusChanged += message => dispatcher.InvokeAsync(() => ConnectionNotice = message);
+            _clientService.StatusChanged += message => dispatcher.InvokeAsync(() =>
+            {
+                ConnectionNotice = message;
+                if (message.Length == 0) RefreshSchedule();
+            });
+            _clientService.SettingsChanged += () => dispatcher.InvokeAsync(RefreshSchedule);
             _questions = new List<Question>();
             _selectedAnswers = new List<List<int>>();
             _textAnswers = new List<string>();

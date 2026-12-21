@@ -1,5 +1,6 @@
 ﻿using System.Net.Security;
 using System.Net.Sockets;
+using System.Threading.Channels;
 
 namespace SkillChecker.Common.Protocol
 {
@@ -12,10 +13,12 @@ namespace SkillChecker.Common.Protocol
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
         private TcpClient? _socket;
         private SslStream? _stream;
+        private ChannelReader<ProtocolMessage>? _responses;
         private bool _monitoring;
         private string _status = "";
 
         public event Action<string>? StatusChanged;
+        public event Action? SettingsChanged;
 
         public ProtocolClient(string host, int port, string fingerprint)
         {
@@ -31,11 +34,15 @@ namespace SkillChecker.Common.Protocol
             await _gate.WaitAsync(timeout.Token).ConfigureAwait(false);
             try
             {
+                if (_responses?.Completion.IsCompleted == true) Disconnect();
                 if (_stream == null)
                 {
                     _socket = new TcpClient();
                     await _socket.ConnectAsync(_host, _port, timeout.Token).ConfigureAwait(false);
                     _stream = await SecureChannel.ConnectAsync(_socket.GetStream(), _host, _fingerprint, timeout.Token).ConfigureAwait(false);
+                    var responses = Channel.CreateBounded<ProtocolMessage>(1);
+                    _responses = responses.Reader;
+                    _ = ReceiveAsync(_stream, responses.Writer);
                     await ExchangeAsync<bool>(ProtocolMessage.Hello, true, ProtocolMessage.Hello, timeout.Token).ConfigureAwait(false);
                     if (!_monitoring)
                     {
@@ -64,11 +71,42 @@ namespace SkillChecker.Common.Protocol
             }
         }
 
+        private async Task ReceiveAsync(SslStream stream, ChannelWriter<ProtocolMessage> responses)
+        {
+            try
+            {
+                while (!_stop.IsCancellationRequested)
+                {
+                    var message = await ProtocolMessage.ReadAsync(stream, _stop.Token).ConfigureAwait(false);
+                    if (message.Type == ProtocolMessage.SettingsChanged && message.Version == ProtocolMessage.CurrentVersion)
+                    {
+                        if (stream == _stream) SettingsChanged?.Invoke();
+                        continue;
+                    }
+                    if (!responses.TryWrite(message))
+                        throw new ProtocolException("Получен лишний ответ сервера.");
+                }
+            }
+            catch (Exception ex)
+            {
+                responses.TryComplete(ex);
+                if (stream == _stream) SetStatus("Связь прервана. Повторное подключение…");
+            }
+        }
+
         private async Task<T> ExchangeAsync<T>(string type, object payload, string expected, CancellationToken token)
         {
             ProtocolMessage request = ProtocolMessage.Request(type, payload);
             await request.SendAsync(_stream!, token).ConfigureAwait(false);
-            ProtocolMessage reply = await ProtocolMessage.ReadAsync(_stream!, token).ConfigureAwait(false);
+            ProtocolMessage reply;
+            try
+            {
+                reply = await _responses!.ReadAsync(token).ConfigureAwait(false);
+            }
+            catch (ChannelClosedException ex)
+            {
+                throw new IOException("Сервер закрыл соединение.", ex);
+            }
             return reply.Response<T>(request, expected);
         }
 
@@ -106,9 +144,11 @@ namespace SkillChecker.Common.Protocol
 
         private void Disconnect()
         {
-            _stream?.Dispose();
-            _socket?.Dispose();
+            var stream = _stream;
             _stream = null;
+            _responses = null;
+            stream?.Dispose();
+            _socket?.Dispose();
             _socket = null;
         }
 
