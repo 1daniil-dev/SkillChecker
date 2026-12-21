@@ -136,17 +136,36 @@
                         </Border>
                         <StackPanel Margin="30,19,30,26" TextElement.FontSize="15">
                             <TextBlock Text="Вход в тестирование" FontSize="26" FontWeight="SemiBold"/>
-                            <TextBlock Text="Адрес и порт можно узнать у преподавателя." Foreground="{DynamicResource Muted}" Margin="0,4,0,18"/>
+                            <DockPanel Margin="0,12,0,6">
+                                <Button DockPanel.Dock="Right" Content="Найти" Command="{Binding SearchCommand}" Padding="12,5"
+                                        ToolTip="Повторить поиск в локальной сети"/>
+                                <Button DockPanel.Dock="Right" Content="Ввести IP" Command="{Binding ManualCommand}" Padding="12,5" Margin="0,0,6,0">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ManualVisibility}" Value="Visible"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <TextBlock Text="{Binding DiscoveryStatus}" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                            </DockPanel>
+                            <ComboBox ItemsSource="{Binding Servers}" SelectedItem="{Binding SelectedServer, Mode=TwoWay}"
+                                      Visibility="{Binding ListVisibility}" AutomationProperties.Name="Сервер преподавателя" Height="44" FontSize="16">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/></DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="2*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,0,0">
+                                <StackPanel Grid.Row="0" Grid.Column="0" Visibility="{Binding ManualVisibility}">
                                     <TextBlock Text="IP-адрес сервера" FontWeight="SemiBold"/>
                                     <TextBox AutomationProperties.Name="IP-адрес сервера" Text="{Binding ServerIp, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EntryField}"/>
                                 </StackPanel>
-                                <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,0">
+                                <StackPanel Grid.Row="0" Grid.Column="2" Visibility="{Binding ManualVisibility}">
                                     <TextBlock Text="Порт" FontWeight="SemiBold"/>
                                     <TextBox AutomationProperties.Name="Порт" Text="{Binding ServerPort, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource EntryField}"/>
                                 </StackPanel>
@@ -174,6 +193,20 @@
                                         </TextBox.Style>
                                     </TextBox>
                                 </StackPanel>
+                            </Grid>
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Код занятия" FontWeight="SemiBold"/>
+                                    <TextBox Style="{StaticResource EntryField}" AutomationProperties.Name="Код занятия"
+                                             IsEnabled="{Binding CodeEnabled}" MaxLength="7"
+                                             Text="{Binding LessonCode, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="2" Content="Без кода" VerticalAlignment="Bottom" Margin="0,0,0,12"
+                                          Foreground="{DynamicResource Ink}" IsChecked="{Binding WithoutCode}"
+                                          ToolTip="Только если преподаватель отключил код. При первом входе сервер будет принят на доверии."/>
                             </Grid>
                             <TextBlock Style="{StaticResource EntryMessage}"/>
                             <Button Content="Подключиться  →" IsDefault="True" Style="{StaticResource ActionButton}" Command="{Binding ConnectCommand}"

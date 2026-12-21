@@ -34,7 +34,39 @@ namespace SkillChecker.Tests
             _server.Start(new X509Certificate2(_certificate));
         }
 
-        private ProtocolClient Connect() => new ProtocolClient("127.0.0.1", _server.Port, _server.CertificateFingerprint);
+        private ProtocolClient Connect() => new ProtocolClient("127.0.0.1", _server.Port, _server.CertificateFingerprint, _server.Lesson.Code);
+
+        [Fact]
+        public async Task LessonRequiresValidCodeAndBlocksDowngrade()
+        {
+            string code = _server.Lesson.Code!;
+            Assert.Matches("^[0-9]{6}$", code);
+            using var missing = new ProtocolClient("127.0.0.1", _server.Port, _server.CertificateFingerprint);
+            await Assert.ThrowsAsync<ServerReplyException>(() => missing.RequestAsync<bool>(ProtocolMessage.Ping, true, ProtocolMessage.Ping));
+            using var bad = new ProtocolClient("127.0.0.1", _server.Port, _server.CertificateFingerprint,
+                code == "123456" ? "000000" : "123456");
+            await Assert.ThrowsAsync<ProtocolException>(() => bad.RequestAsync<bool>(ProtocolMessage.Ping, true, ProtocolMessage.Ping));
+            using var valid = Connect();
+            Assert.True(await valid.RequestAsync<bool>(ProtocolMessage.Ping, true, ProtocolMessage.Ping));
+            using var requiresCode = Connect();
+            _server.Lesson.SetRequired(false);
+            await Assert.ThrowsAsync<ServerReplyException>(() => requiresCode.RequestAsync<bool>(ProtocolMessage.Ping, true, ProtocolMessage.Ping));
+            Assert.True(await missing.RequestAsync<bool>(ProtocolMessage.Ping, true, ProtocolMessage.Ping));
+        }
+
+        [Fact]
+        public async Task LessonLimitsFailedAttempts()
+        {
+            string wrong = _server.Lesson.Code == "000000" ? "999999" : "000000";
+            for (int i = 0; i < 5; i++)
+            {
+                using var bad = new ProtocolClient("127.0.0.1", _server.Port, _server.CertificateFingerprint, wrong);
+                await Assert.ThrowsAsync<ProtocolException>(() => bad.RequestAsync<bool>(ProtocolMessage.Ping, true, ProtocolMessage.Ping));
+            }
+            using var client = Connect();
+            var error = await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<bool>(ProtocolMessage.Ping, true, ProtocolMessage.Ping));
+            Assert.Contains("попыток", error.Message);
+        }
 
         [Fact]
         public async Task ThirtyClients_FetchAndSubmitConcurrently()
@@ -136,6 +168,7 @@ namespace SkillChecker.Tests
         [InlineData(false)]
         public async Task Heartbeat_RequiresOriginalCertificateAfterRestart(bool sameCertificate)
         {
+            _server.Lesson.SetRequired(false);
             int port = _server.Port;
             using var client = Connect();
             var restored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -152,6 +185,7 @@ namespace SkillChecker.Tests
             await lost.Task.WaitAsync(TimeSpan.FromSeconds(25));
             var restarted = new Server(port, _folder, IPAddress.Loopback);
             restarted.InitializeStorage();
+            restarted.Lesson.SetRequired(false);
             restarted.Start(sameCertificate ? new X509Certificate2(_certificate) : SecureChannel.CreateCertificate());
             try
             {

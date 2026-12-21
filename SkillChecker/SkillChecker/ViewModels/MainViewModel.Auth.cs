@@ -23,17 +23,39 @@ namespace SkillChecker.ViewModels
                     return;
                 }
 
-                if (!ValidateIpAndPort())
+                string host;
+                int port;
+                if (_manual)
+                {
+                    if (!ValidateIpAndPort() || !int.TryParse(_serverPort, out port)) return;
+                    host = System.Net.IPAddress.Parse(_serverIp.Trim()).ToString();
+                }
+                else if (SelectedServer != null)
+                {
+                    host = SelectedServer.Host;
+                    port = SelectedServer.Port;
+                }
+                else
+                {
+                    StatusMessage = _search != null ? "Дождитесь окончания поиска." : "Выберите сервер преподавателя.";
                     return;
+                }
 
-                string host = System.Net.IPAddress.Parse(_serverIp.Trim()).ToString();
-                if (!int.TryParse(_serverPort, out int port)) return;
-                ApplyCatalog(await _clientService.ConnectAsync(host, port, ConfirmCertificate));
+                string? code = WithoutCode ? null : LessonCode.Replace(" ", "");
+                if (code != null && (code.Length != 6 || !code.All(char.IsAsciiDigit)))
+                {
+                    StatusMessage = "Введите шесть цифр кода занятия.";
+                    return;
+                }
+                ApplyCatalog(await _clientService.ConnectAsync(host, port, code));
+                WithoutCode = false;
                 IsConnected = true;
             }
             catch (Exception ex)
             {
                 _clientService.Disconnect();
+                ResetDiscovery();
+                if (!_manual) DiscoveryStatus = "Сервер преподавателя";
                 IsConnected = false;
                 TestCountText = "";
                 StatusMessage = "Ошибка подключения: " + ex.Message;
@@ -42,15 +64,6 @@ namespace SkillChecker.ViewModels
             {
                 Busy = false;
             }
-        }
-
-        private static bool ConfirmCertificate(string fingerprint, bool changed)
-        {
-            string message = changed ? "Сертификат изменился. Соединение остановлено. Если преподаватель не менял сертификат, выберите «Нет».\n\n" : "";
-            message += "Сверьте все группы цифр и букв с преподавателем. В его приложении откройте «Обзор» → «Сертификат».\n\n" +
-                fingerprint + "\n\nОтпечатки совпадают? Доверять этому сертификату?";
-            return Desktop.NoticeWindow.Present(message, "Проверка сертификата", MessageBoxButton.YesNo,
-                MessageBoxImage.Warning) == MessageBoxResult.Yes;
         }
 
         private void ApplyCatalog(List<TestListing> entries)
@@ -278,6 +291,7 @@ namespace SkillChecker.ViewModels
             IsNameError = false;
             IsGroupError = false;
             AppState = AppState.Auth;
+            _ = SearchAsync();
         }
 
         private void ExecuteExit(object? parameter)

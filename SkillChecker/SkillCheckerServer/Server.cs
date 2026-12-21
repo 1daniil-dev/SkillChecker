@@ -12,6 +12,7 @@ namespace SkillCheckerServer
 {
     public partial class Server
     {
+        public LessonAccess Lesson { get; } = new();
         private event Action? SettingsChanged;
         private readonly TcpListener _listener;
         private CancellationTokenSource? _shutdown;
@@ -159,6 +160,9 @@ namespace SkillCheckerServer
                         await request.Error("Обновите клиент SkillChecker до протокола v2.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
                         return;
                     }
+                    if (!ready && !await Lesson.AcceptAsync(tls, request,
+                        ((IPEndPoint)client.Client.RemoteEndPoint!).Address, CertificateFingerprint, timeout.Token).ConfigureAwait(false))
+                        return;
                     ProtocolMessage response;
                     try
                     {

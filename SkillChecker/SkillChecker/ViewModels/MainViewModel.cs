@@ -159,6 +159,8 @@ namespace SkillChecker.ViewModels
             _resultVisibility = Visibility.Collapsed;
 
             ConnectCommand = new RelayCommand(ExecuteConnect);
+            SearchCommand = new RelayCommand(async _ => await SearchAsync());
+            ManualCommand = new RelayCommand(_ => UseManualAddress());
             RefreshCommand = new RelayCommand(ExecuteRefresh, CanRefresh);
             StartTestCommand = new RelayCommand(ExecuteStartTest, CanStartTest);
             NextQuestionCommand = new RelayCommand(ExecuteNextQuestion, CanNextQuestion);
@@ -227,6 +229,7 @@ namespace SkillChecker.ViewModels
         {
             _testTimer.Stop();
             _waitTimer.Stop();
+            _search?.Cancel();
             _clientService.Dispose();
         }
 

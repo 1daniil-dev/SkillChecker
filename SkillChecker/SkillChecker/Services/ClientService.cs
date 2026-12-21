@@ -12,32 +12,36 @@ namespace SkillChecker.Services
         public event Action<string>? StatusChanged;
         public event Action? SettingsChanged;
 
-        public async Task<List<TestListing>> ConnectAsync(string host, int port, Func<string, bool, bool> confirm)
+        private static string PinPath(string host, int port) =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "SkillChecker", "Teachers", host + "_" + port + ".sha256");
+
+        public async Task<List<TestListing>> ConnectAsync(string host, int port, string? code)
         {
             Disconnect();
-            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SkillChecker", "Teachers");
-            string path = Path.Combine(folder, host + "_" + port + ".sha256");
+            string path = PinPath(host, port);
             string? known = File.Exists(path) ? File.ReadAllText(path).Trim() : null;
             try
             {
-                return await OpenAsync(host, port, known ?? "");
+                return await OpenAsync(host, port, known ?? "", code);
             }
             catch (CertificateMismatchException ex)
             {
                 Disconnect();
-                if (!confirm(SecureChannel.Display(ex.Fingerprint), known != null))
-                    throw new InvalidOperationException("Сертификат не подтверждён. Подключение отменено.");
-                var tests = await OpenAsync(host, port, ex.Fingerprint);
-                Directory.CreateDirectory(folder);
-                File.WriteAllText(path, ex.Fingerprint);
+                if (known != null)
+                    throw new InvalidOperationException("Сертификат преподавателя изменился. Вход заблокирован. Уточните адрес у преподавателя.");
+                var tests = await OpenAsync(host, port, ex.Fingerprint, code);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                using var writer = new StreamWriter(file);
+                writer.Write(ex.Fingerprint);
                 return tests;
             }
         }
 
-        private Task<List<TestListing>> OpenAsync(string host, int port, string fingerprint)
+        private Task<List<TestListing>> OpenAsync(string host, int port, string fingerprint, string? code)
         {
-            var client = new ProtocolClient(host, port, fingerprint);
+            var client = new ProtocolClient(host, port, fingerprint, code);
             _client = client;
             client.StatusChanged += status =>
             {

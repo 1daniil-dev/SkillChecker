@@ -11,6 +11,7 @@ using System.Windows;
 using System.Windows.Data;
 using Microsoft.Win32;
 using SkillChecker.Common.Models;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
 using SkillChecker.Teacher.Commands;
 using SkillChecker.Teacher.Models;
@@ -61,6 +62,7 @@ namespace SkillChecker.Teacher.ViewModels
             }
             ShowTestOverview(previous ?? available ?? (Tests.Count > 0 ? Tests[0] : null));
         }
+        private readonly System.Threading.CancellationTokenSource _discoveryStop = new();
         private const int ServerPort = 9000;
 
         private readonly Server _server = new Server(ServerPort);
@@ -70,7 +72,9 @@ namespace SkillChecker.Teacher.ViewModels
         private bool _isServerRunning;
         private string _ipAddressText = "";
         private string _portText = "";
-        private string _copyButtonText = "Копировать";
+        private enum CopyTarget { Address, LessonCode }
+        private CopyTarget? _copyTarget;
+        private bool _copySucceeded;
         private string _testSearch = "";
         private int _testFilter;
         private string _totalValue = "0";
@@ -92,6 +96,7 @@ namespace SkillChecker.Teacher.ViewModels
         public ICollectionView ResultsView { get; }
 
         public RelayCommand CopyAddressCommand { get; }
+        public RelayCommand CopyLessonCodeCommand { get; }
         public RelayCommand CreateTestCommand { get; }
         public RelayCommand EditTestCommand { get; }
         public RelayCommand SettingsTestCommand { get; }
@@ -115,7 +120,12 @@ namespace SkillChecker.Teacher.ViewModels
 
         public TeacherViewModel()
         {
-            CopyAddressCommand = new RelayCommand(async p => await CopyAddressAsync());
+            CopyAddressCommand = new RelayCommand(async _ => await CopyAsync(CopyTarget.Address, _ipList[0] + "\n" + ServerPort));
+            CopyLessonCodeCommand = new RelayCommand(async _ =>
+            {
+                if (IsServerRunning && _server.Lesson.Code is string code)
+                    await CopyAsync(CopyTarget.LessonCode, code);
+            }, _ => IsServerRunning && _server.Lesson.Code != null);
             CreateTestCommand = new RelayCommand(p => OpenEditorRequested?.Invoke(null));
             TestsView = new ListCollectionView(Tests);
             TestsView.SortDescriptions.Add(new SortDescription(nameof(TestInfo.Name), ListSortDirection.Ascending));
@@ -144,6 +154,7 @@ namespace SkillChecker.Teacher.ViewModels
             _scheduleTimer.Interval = TimeSpan.FromSeconds(1);
             _scheduleTimer.Tick += (sender, args) =>
             {
+                OnPropertyChanged(nameof(LessonLabel));
                 if (_nextStart <= DateTime.Now) LoadTests();
             };
             ShowAddresses();
@@ -184,11 +195,9 @@ namespace SkillChecker.Teacher.ViewModels
             set { _portText = value; OnPropertyChanged(); }
         }
 
-        public string CopyButtonText
-        {
-            get => _copyButtonText;
-            set { _copyButtonText = value; OnPropertyChanged(); }
-        }
+        public string AddressLabel => _copyTarget == CopyTarget.Address
+            ? (_copySucceeded ? "IP и порт скопированы" : "Ошибка копирования")
+            : "Порт " + PortText;
 
         private RelayCommand TestAction(Action<TestInfo> action)
         {
@@ -284,12 +293,33 @@ namespace SkillChecker.Teacher.ViewModels
             }
         }
 
-        public string CertificateFingerprint => _server.CertificateFingerprint;
+        public string LessonLabel => _copyTarget == CopyTarget.LessonCode
+            ? (_copySucceeded ? "Скопировано ✓" : "Не удалось")
+            : (_server.Lesson.Code is string code ? "Код " + code.Insert(3, " ") : "Вход без кода");
+        public string LessonAction => _server.Lesson.Code == null ? "Включить код" : "Отключить код";
+
+        public void ToggleLessonCode()
+        {
+            bool enable = _server.Lesson.Code == null;
+            if (!enable && Desktop.NoticeWindow.Present(
+                "До перезапуска приложения любой пользователь в сети сможет войти без кода. " +
+                "При первом подключении компьютер учащегося автоматически доверится найденному серверу. " +
+                "Если кто-то выдаст себя за преподавателя, учащийся может подключиться к нему.\n\n" +
+                "Соединение останется зашифрованным. Отключить код для новых подключений?",
+                "Отключить код занятия?", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+            _server.Lesson.SetRequired(enable);
+            if (_copyTarget == CopyTarget.LessonCode) _copyTarget = null;
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            OnPropertyChanged(nameof(LessonLabel));
+            OnPropertyChanged(nameof(LessonAction));
+        }
         public string TestsFolderPath { get => _server.TestsFolderPath; }
 
         public void Stop()
         {
             _scheduleTimer.Stop();
+            _discoveryStop.Cancel();
             _server.Stop();
         }
 
@@ -328,6 +358,21 @@ namespace SkillChecker.Teacher.ViewModels
             _server.Start();
             IsServerRunning = true;
             ServerStatusText = "Сервер запущен";
+            _ = AnnounceServerAsync();
+        }
+
+        private async Task AnnounceServerAsync()
+        {
+            try
+            {
+                using var socket = new UdpClient(ServerDiscovery.Port);
+                await ServerDiscovery.RespondAsync(socket, ServerPort, Environment.MachineName, _discoveryStop.Token);
+            }
+            catch (OperationCanceledException) when (_discoveryStop.IsCancellationRequested) { }
+            catch (SocketException)
+            {
+                ServerStatusText = "Сервер работает · вход по IP";
+            }
         }
 
         private void OnResultSubmitted(TestResult result, string fileName)
@@ -389,19 +434,30 @@ namespace SkillChecker.Teacher.ViewModels
             return ipList;
         }
 
-        private async Task CopyAddressAsync()
+        private int _copyVersion;
+
+        private void ShowCopyFeedback(CopyTarget? target)
         {
+            _copyTarget = target;
+            OnPropertyChanged(nameof(LessonLabel));
+            OnPropertyChanged(nameof(AddressLabel));
+        }
+
+        private async Task CopyAsync(CopyTarget target, string text)
+        {
+            int version = ++_copyVersion;
             try
             {
-                Clipboard.SetText(_ipList[0] + "\n" + ServerPort);
-                CopyButtonText = "Скопировано ✓";
+                Clipboard.SetText(text);
+                _copySucceeded = true;
             }
             catch
             {
-                CopyButtonText = "Не удалось";
+                _copySucceeded = false;
             }
+            ShowCopyFeedback(target);
             await Task.Delay(2000);
-            CopyButtonText = "Копировать";
+            if (version == _copyVersion) ShowCopyFeedback(null);
         }
 
         private void LoadTests()
@@ -482,7 +538,7 @@ namespace SkillChecker.Teacher.ViewModels
                 Tests.Add(info);
             }
             RestoreOverview();
-            if (_nextStart.HasValue) _scheduleTimer.Start();
+            _scheduleTimer.Start();
         }
 
         private void LoadResults()

@@ -18,6 +18,7 @@ namespace SkillChecker
             InitializeComponent();
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
+            Loaded += async (_, _) => await _viewModel.SearchAsync();
             Closed += (_, _) => _viewModel.Close();
             KeyDown += MainWindow_KeyDown;
         }

@@ -89,43 +89,39 @@
                 </DockPanel>
                 <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource Line}"/>
                 <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" Padding="0,16,0,18">
-                    <DockPanel LastChildFill="True">
-                        <Button DockPanel.Dock="Right" Width="40" Height="40" Padding="0" FontFamily="Segoe MDL2 Assets" FontSize="16"
-                                Background="{DynamicResource Soft}" Command="{Binding CopyAddressCommand}" AutomationProperties.Name="Скопировать адрес и порт"
-                                ToolTip="Скопировать адрес и порт" Content="&#xE8C8;"/>
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" ToolTip="Закрытие окна остановит сервер">
-                                <Ellipse Width="8" Height="8" Margin="0,0,9,0">
-                                    <Ellipse.Style>
-                                        <Style TargetType="Ellipse">
-                                            <Setter Property="Fill" Value="{DynamicResource Bad}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsServerRunning}" Value="True">
-                                                    <Setter Property="Fill" Value="{DynamicResource AccentText}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Ellipse.Style>
-                                </Ellipse>
-                                <TextBlock Text="{Binding ServerStatusText}" FontSize="14" FontWeight="SemiBold"/>
-                            </StackPanel>
-                            <TextBlock Text="{Binding IpAddressText}" FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,7,0,0"
-                                       TextTrimming="CharacterEllipsis" MaxHeight="42" ToolTip="{Binding IpAddressText}"/>
-                            <TextBlock Text="{Binding PortText, StringFormat='Порт {0}'}" FontSize="13" Foreground="{DynamicResource Muted}"/>
-                            <Button Content="Сертификат" HorizontalAlignment="Left" Padding="10,5" Margin="0,8,0,0"
-                                    FontSize="13" IsEnabled="{Binding IsServerRunning}" Click="ShowCertificate"
-                                    ToolTip="Показать отпечаток сертификата TLS"/>
-                            <TextBlock Text="{Binding CopyButtonText}" Foreground="{DynamicResource AccentText}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" ToolTip="Закрытие окна остановит сервер">
+                            <Ellipse Width="8" Height="8" Margin="0,0,9,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource Bad}"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding CopyButtonText}" Value="Копировать"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsServerRunning}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource AccentText}"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding ServerStatusText}" FontSize="14" FontWeight="SemiBold"/>
                         </StackPanel>
-                    </DockPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Width="40" Height="40" Padding="0" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                    Background="{DynamicResource Soft}" Command="{Binding CopyAddressCommand}" AutomationProperties.Name="Скопировать адрес и порт"
+                                    ToolTip="Скопировать адрес и порт" Content="&#xE8C8;"/>
+                            <StackPanel>
+                                <TextBlock Text="{Binding IpAddressText}" FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,7,0,0"
+                                           TextTrimming="CharacterEllipsis" MaxHeight="42" ToolTip="{Binding IpAddressText}"/>
+                                <TextBlock Text="{Binding AddressLabel}" FontSize="13" Foreground="{DynamicResource Muted}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Button Content="{Binding LessonLabel}" Command="{Binding CopyLessonCodeCommand}"
+                                HorizontalAlignment="Left" FontSize="18" Margin="0,8,0,0" Padding="0,2"
+                                Background="Transparent" BorderThickness="0" Foreground="{DynamicResource AccentText}"
+                                ToolTip="Скопировать код занятия без пробела. Код обновляется каждые 90 минут."/>
+                        <Button Content="{Binding LessonAction}" HorizontalAlignment="Left" Padding="10,5" Margin="0,6,0,0"
+                                FontSize="13" IsEnabled="{Binding IsServerRunning}" Click="ToggleLessonCode"/>
+                    </StackPanel>
                 </Border>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,18,3,14">
