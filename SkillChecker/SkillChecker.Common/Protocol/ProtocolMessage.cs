@@ -1,0 +1,69 @@
+﻿using System.Text.Json;
+using SkillChecker.Common.Models;
+
+namespace SkillChecker.Common.Protocol
+{
+    public sealed class ServerReplyException : Exception
+    {
+        public ServerReplyException(string message) : base(message) { }
+    }
+
+    public sealed record ProtocolMessage(int Version, Guid RequestId, string Type, JsonElement Payload)
+    {
+        public const int CurrentVersion = 2;
+        public const string Hello = "HELLO";
+        public const string Ping = "PING";
+        private static readonly JsonSerializerOptions Options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+        public static ProtocolMessage Request(string type, object payload)
+        {
+            return new ProtocolMessage(CurrentVersion, Guid.NewGuid(), type, JsonSerializer.SerializeToElement(payload, Options));
+        }
+
+        public ProtocolMessage Reply(string type, object payload)
+        {
+            return new ProtocolMessage(CurrentVersion, RequestId, type, JsonSerializer.SerializeToElement(payload, Options));
+        }
+
+        public ProtocolMessage Error(string message) => Reply(Commands.Error, message);
+
+        public T Body<T>()
+        {
+            return Payload.Deserialize<T>(Options) ?? throw new ProtocolException("Нет данных сообщения.");
+        }
+
+        public T Response<T>(ProtocolMessage request, string expected)
+        {
+            if (Version != CurrentVersion)
+                throw new ProtocolException("Версии протокола различаются. Обновите оба приложения.");
+            if (RequestId != request.RequestId)
+                throw new ProtocolException("Ответ не соответствует запросу.");
+            if (Type == Commands.Error)
+                throw new ServerReplyException(Body<string>());
+            if (Type != expected)
+                throw new ProtocolException("Неожиданный тип ответа.");
+            return Body<T>();
+        }
+
+        public Task SendAsync(Stream stream, CancellationToken token)
+        {
+            return ProtocolFramer.WriteFrameAsync(stream, JsonSerializer.Serialize(this, Options), token);
+        }
+
+        public static async Task<ProtocolMessage> ReadAsync(Stream stream, CancellationToken token)
+        {
+            string json = await ProtocolFramer.ReadFrameAsync(stream, token).ConfigureAwait(false);
+            ProtocolMessage? message = JsonSerializer.Deserialize<ProtocolMessage>(json, Options);
+            if (message == null || message.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(message.Type) ||
+                message.Payload.ValueKind == JsonValueKind.Undefined)
+                throw new ProtocolException("Неверный формат сообщения.");
+            return message;
+        }
+    }
+
+    public sealed record TestListing(string Name, DateTime? StartTime, int TimeMinutes);
+    public sealed record TestContent(List<QuestionView> Questions, DateTime? WaitUntil, int TimeMinutes);
+    public sealed record Submission(string StudentName, string Group, string TestName, List<List<int>> Answers, List<string> TextAnswers);
+    public sealed record GradedAnswer(bool IsCorrect, List<int> CorrectIndices, List<string> AcceptableAnswers);
+    public sealed record Grade(double Score, int CorrectAnswers, List<GradedAnswer> Answers);
+}
