@@ -11,6 +11,7 @@ using System.Windows;
 using System.Windows.Data;
 using Microsoft.Win32;
 using SkillChecker.Common.Models;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
 using SkillChecker.Teacher.Commands;
 using SkillChecker.Teacher.Models;
@@ -61,6 +62,7 @@ namespace SkillChecker.Teacher.ViewModels
             }
             ShowTestOverview(previous ?? available ?? (Tests.Count > 0 ? Tests[0] : null));
         }
+        private readonly System.Threading.CancellationTokenSource _discoveryStop = new();
         private const int ServerPort = 9000;
 
         private readonly Server _server = new Server(ServerPort);
@@ -290,6 +292,7 @@ namespace SkillChecker.Teacher.ViewModels
         public void Stop()
         {
             _scheduleTimer.Stop();
+            _discoveryStop.Cancel();
             _server.Stop();
         }
 
@@ -328,6 +331,21 @@ namespace SkillChecker.Teacher.ViewModels
             _server.Start();
             IsServerRunning = true;
             ServerStatusText = "Сервер запущен";
+            _ = AnnounceServerAsync();
+        }
+
+        private async Task AnnounceServerAsync()
+        {
+            try
+            {
+                using var socket = new UdpClient(ServerDiscovery.Port);
+                await ServerDiscovery.RespondAsync(socket, ServerPort, Environment.MachineName, _discoveryStop.Token);
+            }
+            catch (OperationCanceledException) when (_discoveryStop.IsCancellationRequested) { }
+            catch (SocketException)
+            {
+                ServerStatusText = "Сервер работает · вход по IP";
+            }
         }
 
         private void OnResultSubmitted(TestResult result, string fileName)
