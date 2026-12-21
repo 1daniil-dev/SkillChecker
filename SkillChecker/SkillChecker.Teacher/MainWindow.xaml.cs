@@ -110,6 +110,21 @@ namespace SkillChecker.Teacher
             NavList.SelectedItem = ResultsTab;
         }
 
+        private void ClearTestSearch(object sender, RoutedEventArgs e)
+        {
+            _viewModel.TestSearch = "";
+            TestSearchBox.Focus();
+        }
+
+        private void ShowTestActions(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button)
+            {
+                button.ContextMenu.PlacementTarget = button;
+                button.ContextMenu.IsOpen = true;
+            }
+        }
+
         private void OpenEditor(string? testName)
         {
             TestEditorWindow window = new TestEditorWindow(_viewModel.TestsFolderPath, testName);

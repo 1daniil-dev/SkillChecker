@@ -71,7 +71,8 @@ namespace SkillChecker.Teacher.ViewModels
         private string _ipAddressText = "";
         private string _portText = "";
         private string _copyButtonText = "Копировать";
-        private string _testsInfoText = "Тестов: 0";
+        private string _testSearch = "";
+        private int _testFilter;
         private string _totalValue = "0";
         private string _averageValue = "—";
         private string _bestValue = "—";
@@ -83,7 +84,7 @@ namespace SkillChecker.Teacher.ViewModels
         private string _sortField = "date";
         private bool _sortAscending;
         private ResultRow? _selectedResult;
-        private TestInfo? _selectedTest;
+        public ListCollectionView TestsView { get; }
 
         public ObservableCollection<TestInfo> Tests { get; } = new ObservableCollection<TestInfo>();
         public ObservableCollection<ResultRow> Results { get; } = new ObservableCollection<ResultRow>();
@@ -116,23 +117,17 @@ namespace SkillChecker.Teacher.ViewModels
         {
             CopyAddressCommand = new RelayCommand(async p => await CopyAddressAsync());
             CreateTestCommand = new RelayCommand(p => OpenEditorRequested?.Invoke(null));
-            EditTestCommand = new RelayCommand(p => OpenEditorRequested?.Invoke(SelectedTest?.Name), p => SelectedTest != null);
-            SettingsTestCommand = new RelayCommand(p =>
-            {
-                if (SelectedTest != null)
-                {
-                    OpenSettingsRequested?.Invoke(SelectedTest.Name);
-                }
-            }, p => SelectedTest != null);
-            PreviewTestCommand = new RelayCommand(p =>
-            {
-                if (SelectedTest != null)
-                {
-                    OpenPreviewRequested?.Invoke(SelectedTest.Name);
-                }
-            }, p => SelectedTest != null);
-            DuplicateTestCommand = new RelayCommand(p => DuplicateTest(), p => SelectedTest != null);
-            DeleteTestCommand = new RelayCommand(p => DeleteTest(), p => SelectedTest != null);
+            TestsView = new ListCollectionView(Tests);
+            TestsView.SortDescriptions.Add(new SortDescription(nameof(TestInfo.Name), ListSortDirection.Ascending));
+            TestsView.Filter = item => item is TestInfo test &&
+                (TestFilter == 0 || test.StatusLevel == TestFilter - 1) &&
+                test.Name.Contains(TestSearch.Trim(), StringComparison.OrdinalIgnoreCase);
+
+            EditTestCommand = TestAction(test => OpenEditorRequested?.Invoke(test.Name));
+            SettingsTestCommand = TestAction(test => OpenSettingsRequested?.Invoke(test.Name));
+            PreviewTestCommand = TestAction(test => OpenPreviewRequested?.Invoke(test.Name));
+            DuplicateTestCommand = TestAction(DuplicateTest);
+            DeleteTestCommand = TestAction(DeleteTest);
             ImportTestCommand = new RelayCommand(p => ImportTest());
             RefreshTestsCommand = new RelayCommand(p => LoadTests());
             RefreshResultsCommand = new RelayCommand(p => LoadResults());
@@ -195,12 +190,35 @@ namespace SkillChecker.Teacher.ViewModels
             set { _copyButtonText = value; OnPropertyChanged(); }
         }
 
-        public string TestsInfoText
+        private RelayCommand TestAction(Action<TestInfo> action)
         {
-            get => _testsInfoText;
-            set { _testsInfoText = value; OnPropertyChanged(); }
+            return new RelayCommand(parameter =>
+            {
+                if (parameter is TestInfo test && Tests.Contains(test)) action(test);
+            }, parameter => parameter is TestInfo);
         }
 
+        public string TestSearch
+        {
+            get => _testSearch;
+            set
+            {
+                _testSearch = value ?? "";
+                OnPropertyChanged();
+                TestsView.Refresh();
+            }
+        }
+
+        public int TestFilter
+        {
+            get => _testFilter;
+            set
+            {
+                _testFilter = value;
+                OnPropertyChanged();
+                TestsView.Refresh();
+            }
+        }
         public string TotalValue
         {
             get => _totalValue;
@@ -279,11 +297,6 @@ namespace SkillChecker.Teacher.ViewModels
             }
         }
 
-        public TestInfo? SelectedTest
-        {
-            get => _selectedTest;
-            set { _selectedTest = value; OnPropertyChanged(); }
-        }
 
         public string TestsFolderPath { get => _server.TestsFolderPath; }
 
@@ -441,6 +454,8 @@ namespace SkillChecker.Teacher.ViewModels
                 TestSettings? settingsItem;
                 if (settings.TryGetValue(info.Name, out settingsItem))
                 {
+                    info.StartTime = settingsItem.StartTime;
+                    info.TimeMinutes = settingsItem.TimeMinutes;
                     if (!settingsItem.Visible)
                     {
                         info.StatusText = "Скрыт";
@@ -479,7 +494,6 @@ namespace SkillChecker.Teacher.ViewModels
 
                 Tests.Add(info);
             }
-            TestsInfoText = "Тестов: " + Tests.Count;
             RestoreOverview();
             if (_nextStart.HasValue) _scheduleTimer.Start();
         }
@@ -927,45 +941,37 @@ namespace SkillChecker.Teacher.ViewModels
             RefreshStats();
         }
 
-        private void DeleteTest()
+        private void DeleteTest(TestInfo test)
         {
-            if (SelectedTest == null)
-            {
-                return;
-            }
-            MessageBoxResult answer = MessageBox.Show("Удалить тест «" + SelectedTest.Name + "»?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            MessageBoxResult answer = MessageBox.Show("Удалить тест «" + test.Name + "»?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;
             }
 
-            string filePath = Path.Combine(_server.TestsFolderPath, SelectedTest.Name + ".json");
+            string filePath = Path.Combine(_server.TestsFolderPath, test.Name + ".json");
             if (File.Exists(filePath))
             {
                 File.Delete(filePath);
             }
-            _server.RemoveTestSettings(SelectedTest.Name);
+            _server.RemoveTestSettings(test.Name);
             _server.LoadAllTests();
             LoadTests();
         }
 
-        private void DuplicateTest()
+        private void DuplicateTest(TestInfo test)
         {
-            if (SelectedTest == null)
-            {
-                return;
-            }
-            string source = Path.Combine(_server.TestsFolderPath, SelectedTest.Name + ".json");
+            string source = Path.Combine(_server.TestsFolderPath, test.Name + ".json");
             if (!File.Exists(source))
             {
                 return;
             }
 
-            string newName = SelectedTest.Name + "_copy";
+            string newName = test.Name + "_copy";
             int counter = 2;
             while (File.Exists(Path.Combine(_server.TestsFolderPath, newName + ".json")))
             {
-                newName = SelectedTest.Name + "_copy" + counter;
+                newName = test.Name + "_copy" + counter;
                 counter++;
             }
 
