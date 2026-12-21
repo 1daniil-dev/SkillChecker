@@ -94,6 +94,7 @@ namespace SkillChecker.Teacher.ViewModels
         public ICollectionView ResultsView { get; }
 
         public RelayCommand CopyAddressCommand { get; }
+        public RelayCommand CopyLessonCodeCommand { get; }
         public RelayCommand CreateTestCommand { get; }
         public RelayCommand EditTestCommand { get; }
         public RelayCommand SettingsTestCommand { get; }
@@ -117,7 +118,12 @@ namespace SkillChecker.Teacher.ViewModels
 
         public TeacherViewModel()
         {
-            CopyAddressCommand = new RelayCommand(async p => await CopyAddressAsync());
+            CopyAddressCommand = new RelayCommand(async _ => await CopyAsync(_ipList[0] + "\n" + ServerPort));
+            CopyLessonCodeCommand = new RelayCommand(async _ =>
+            {
+                if (IsServerRunning && _server.Lesson.Code is string code)
+                    await CopyAsync(code);
+            }, _ => IsServerRunning && _server.Lesson.Code != null);
             CreateTestCommand = new RelayCommand(p => OpenEditorRequested?.Invoke(null));
             TestsView = new ListCollectionView(Tests);
             TestsView.SortDescriptions.Add(new SortDescription(nameof(TestInfo.Name), ListSortDirection.Ascending));
@@ -301,6 +307,7 @@ namespace SkillChecker.Teacher.ViewModels
                 "Отключить код занятия?", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
             _server.Lesson.SetRequired(enable);
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
             OnPropertyChanged(nameof(LessonLabel));
             OnPropertyChanged(nameof(LessonAction));
         }
@@ -424,11 +431,14 @@ namespace SkillChecker.Teacher.ViewModels
             return ipList;
         }
 
-        private async Task CopyAddressAsync()
+        private int _copyVersion;
+
+        private async Task CopyAsync(string text)
         {
+            int version = ++_copyVersion;
             try
             {
-                Clipboard.SetText(_ipList[0] + "\n" + ServerPort);
+                Clipboard.SetText(text);
                 CopyButtonText = "Скопировано ✓";
             }
             catch
@@ -436,7 +446,7 @@ namespace SkillChecker.Teacher.ViewModels
                 CopyButtonText = "Не удалось";
             }
             await Task.Delay(2000);
-            CopyButtonText = "Копировать";
+            if (version == _copyVersion) CopyButtonText = "Копировать";
         }
 
         private void LoadTests()
