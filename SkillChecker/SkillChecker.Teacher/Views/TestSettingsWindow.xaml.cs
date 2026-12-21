@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using SkillChecker.Common.Models;
 using SkillChecker.Teacher.ViewModels;
@@ -16,12 +16,22 @@ namespace SkillChecker.Teacher.Views
             _viewModel = viewModel;
             _testName = testName;
             TestNameText.Text = testName;
+            for (int i = 0; i < 60; i++)
+            {
+                string value = i.ToString("D2", CultureInfo.InvariantCulture);
+                if (i < 24)
+                {
+                    StartHour.Items.Add(value);
+                }
+                StartMinute.Items.Add(value);
+            }
             LoadSettings();
         }
 
         private void LoadSettings()
         {
             TestSettings? settings = _viewModel.GetTestSettingsFor(_testName);
+            ResetButton.IsEnabled = settings != null;
             if (settings == null)
             {
                 return;
@@ -29,10 +39,16 @@ namespace SkillChecker.Teacher.Views
 
             if (settings.StartTime != null)
             {
+                ScheduleBox.IsChecked = true;
                 StartDatePicker.SelectedDate = settings.StartTime.Value.Date;
-                StartTimeBox.Text = settings.StartTime.Value.ToString("HH:mm");
+                StartHour.SelectedIndex = settings.StartTime.Value.Hour;
+                StartMinute.SelectedIndex = settings.StartTime.Value.Minute;
             }
-            LimitBox.Text = settings.TimeMinutes.ToString();
+            if (settings.TimeMinutes > 0)
+            {
+                LimitToggle.IsChecked = true;
+                LimitBox.Text = settings.TimeMinutes.ToString();
+            }
             VisibleBox.IsChecked = settings.Visible;
         }
 
@@ -41,36 +57,28 @@ namespace SkillChecker.Teacher.Views
             ErrorText.Text = "";
 
             DateTime? startTime = null;
-            string timeText = StartTimeBox.Text.Trim();
-            if (StartDatePicker.SelectedDate != null || timeText.Length > 0)
+            if (ScheduleBox.IsChecked == true)
             {
                 if (StartDatePicker.SelectedDate == null)
                 {
                     ErrorText.Text = "Укажите дату начала теста";
                     return;
                 }
-                if (timeText.Length == 0)
+                if (StartHour.SelectedIndex < 0 || StartMinute.SelectedIndex < 0)
                 {
-                    ErrorText.Text = "Укажите время начала (ЧЧ:мм)";
+                    ErrorText.Text = "Выберите часы и минуты начала теста";
                     return;
                 }
-
-                DateTime time;
-                if (!DateTime.TryParseExact(timeText, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out time))
-                {
-                    ErrorText.Text = "Время должно быть в формате ЧЧ:мм";
-                    return;
-                }
-                startTime = StartDatePicker.SelectedDate.Value.Date.Add(time.TimeOfDay);
+                startTime = StartDatePicker.SelectedDate.Value.Date.AddHours(StartHour.SelectedIndex).AddMinutes(StartMinute.SelectedIndex);
             }
 
             int minutes = 0;
             string limitText = LimitBox.Text.Trim();
-            if (limitText.Length > 0)
+            if (LimitToggle.IsChecked == true)
             {
-                if (!int.TryParse(limitText, out minutes) || minutes < 0)
+                if (!int.TryParse(limitText, out minutes) || minutes <= 0)
                 {
-                    ErrorText.Text = "Лимит времени должен быть неотрицательным числом";
+                    ErrorText.Text = "Введите целое число минут больше нуля";
                     return;
                 }
             }
@@ -84,7 +92,7 @@ namespace SkillChecker.Teacher.Views
 
         private void Remove_Click(object sender, RoutedEventArgs e)
         {
-            MessageBoxResult answer = MessageBox.Show("Удалить настройки теста «" + _testName + "»?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Сбросить настройки теста «" + _testName + "»? Тест станет виден учащимся без расписания и ограничения времени.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;

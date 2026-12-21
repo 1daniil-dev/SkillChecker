@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using SkillChecker.Common.Models;
 using SkillChecker.Models;
 using SkillChecker.Services;
@@ -11,10 +11,19 @@ namespace SkillChecker.ViewModels
         {
             try
             {
+                StatusMessage = "";
+                IsNameError = string.IsNullOrWhiteSpace(StudentName);
+                IsGroupError = string.IsNullOrWhiteSpace(StudentGroup);
+                if (IsNameError || IsGroupError)
+                {
+                    StatusMessage = "Укажите ФИО и группу, чтобы подключиться.";
+                    return;
+                }
+
                 if (!ValidateIpAndPort())
                     return;
 
-                _clientService.ServerIp = _serverIp;
+                _clientService.ServerIp = _serverIp.Trim();
                 if (int.TryParse(_serverPort, out int port))
                 {
                     _clientService.ServerPort = port;
@@ -27,20 +36,6 @@ namespace SkillChecker.ViewModels
                 ScheduledTests = scheduled;
 
                 BuildTestCards(tests, scheduled);
-
-                if (tests.Count > 0)
-                {
-                    TestCountText = "Доступно тестов: " + tests.Count;
-                }
-                else
-                {
-                    TestCountText = "Тестов нет";
-                }
-
-                if (scheduled.Count > 0)
-                {
-                    TestCountText += " | Запланировано: " + scheduled.Count;
-                }
 
                 IsConnected = true;
             }
@@ -57,14 +52,14 @@ namespace SkillChecker.ViewModels
             string ip = _serverIp.Trim();
             if (ip.Length == 0)
             {
-                MessageBox.Show("Введите IP-адрес сервера", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                StatusMessage = "Введите IP-адрес сервера";
                 return false;
             }
 
             string[] octets = ip.Split('.');
             if (octets.Length != 4)
             {
-                MessageBox.Show("Неверный формат IP-адреса (например, 127.0.0.1)", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                StatusMessage = "Неверный формат IP-адреса (например, 127.0.0.1)";
                 return false;
             }
 
@@ -72,14 +67,14 @@ namespace SkillChecker.ViewModels
             {
                 if (!int.TryParse(octets[i], out int octet) || octet < 0 || octet > 255)
                 {
-                    MessageBox.Show("Неверный IP-адрес: каждое число от 0 до 255", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    StatusMessage = "Неверный IP-адрес: каждое число от 0 до 255";
                     return false;
                 }
             }
 
             if (!int.TryParse(_serverPort, out int port) || port < 1 || port > 65535)
             {
-                MessageBox.Show("Неверный порт (должен быть от 1 до 65535)", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Warning);
+                StatusMessage = "Неверный порт (должен быть от 1 до 65535)";
                 return false;
             }
 
@@ -103,21 +98,7 @@ namespace SkillChecker.ViewModels
 
                 BuildTestCards(tests, scheduled);
 
-                if (tests.Count > 0)
-                {
-                    TestCountText = "Доступно тестов: " + tests.Count;
-                }
-                else
-                {
-                    TestCountText = "Тестов нет";
-                }
-
-                if (scheduled.Count > 0)
-                {
-                    TestCountText += " | Запланировано: " + scheduled.Count;
-                }
-
-                StatusMessage = "Данные обновлены";
+                StatusMessage = "";
             }
             catch (Exception ex)
             {
@@ -128,6 +109,7 @@ namespace SkillChecker.ViewModels
         private void BuildTestCards(List<string> tests, List<ScheduledTest> scheduled)
         {
             List<TestCardItem> cards = new List<TestCardItem>();
+            int planned = 0;
 
             for (int i = 0; i < tests.Count; i++)
             {
@@ -145,6 +127,7 @@ namespace SkillChecker.ViewModels
                         if (scheduled[j].ScheduledTime > DateTime.Now)
                         {
                             card.IsScheduled = true;
+                            planned++;
                             card.ScheduleTime = scheduled[j].ScheduledTime.ToString("HH:mm");
                         }
                         break;
@@ -155,6 +138,7 @@ namespace SkillChecker.ViewModels
             }
 
             TestCards = cards;
+            TestCountText = "Доступно сейчас: " + (cards.Count - planned) + "   ·   По расписанию: " + planned;
         }
 
         private bool CanStartTest(object? parameter)
@@ -188,6 +172,7 @@ namespace SkillChecker.ViewModels
                     IsNameError = false;
                     IsGroupError = false;
 
+                    StatusMessage = "";
                     SelectedTestName = testName;
 
                     bool isScheduled = false;
@@ -233,12 +218,13 @@ namespace SkillChecker.ViewModels
             SelectedOptionIndex = -1;
             CurrentMultipleSelected = new List<int>();
             SelectedTestName = "";
-            ProgressValue = 0;
             TimerVisibility = Visibility.Collapsed;
             TimerText = "";
             IsConnected = false;
             TestCountText = "";
-            StatusMessage = "Введите IP сервера и подключитесь";
+            StatusMessage = "";
+            IsNameError = false;
+            IsGroupError = false;
             AppState = AppState.Auth;
         }
 

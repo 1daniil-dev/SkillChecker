@@ -13,4 +13,9 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Page Include="..\Desktop\*.xaml" Link="Desktop\%(Filename)%(Extension)" />
+    <Compile Include="..\Desktop\NoticeWindow.xaml.cs" Link="Desktop\NoticeWindow.xaml.cs" />
+    <Compile Include="..\Desktop\Theme.cs" Link="Desktop\Theme.cs" />
+  </ItemGroup>
 </Project>

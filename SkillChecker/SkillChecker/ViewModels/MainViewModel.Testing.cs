@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using SkillChecker.Common.Models;
 using SkillChecker.Models;
 using SkillChecker.Services;
@@ -35,6 +35,7 @@ namespace SkillChecker.ViewModels
                 }
                 _currentQuestionIndex = 0;
                 TotalQuestions = _questions.Count;
+                _flagged.Clear();
                 ShowQuestion(0);
                 AppState = AppState.Testing;
 
@@ -82,9 +83,7 @@ namespace SkillChecker.ViewModels
 
         private void AutoSubmit()
         {
-            SaveCurrentAnswer();
-            MessageBox.Show("Время вышло! Ответы отправлены.", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Warning);
-            ShowResult();
+            ShowResult(true);
         }
 
         private void SaveCurrentAnswer()
@@ -162,6 +161,8 @@ namespace SkillChecker.ViewModels
         {
             if (parameter != null && int.TryParse(parameter.ToString(), out int optionIndex))
             {
+                if (_isCurrentText || optionIndex < 0 || optionIndex >= _currentOptions.Count) return;
+
                 if (_isCurrentMultiple)
                 {
                     int existingIndex = -1;
@@ -293,23 +294,19 @@ namespace SkillChecker.ViewModels
 
             QuestionNumber = index + 1;
             CanGoBack = index > 0;
-            NextButtonText = "Далее";
-
-            if (_questions.Count > 0)
-            {
-                ProgressValue = (double)(index + 1) / _questions.Count * 100;
-            }
+            NextButtonText = index == _questions.Count - 1 ? "К проверке" : "Далее  →";
+            RefreshNavigation();
         }
 
         private void ExecuteCancelTest(object? parameter)
         {
-            MessageBoxResult result = MessageBox.Show(
+            MessageBoxResult result = SkillChecker.Desktop.NoticeWindow.Present(
                 "Вы уверены? Ответы не будут сохранены.",
                 "Выход из теста",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
 
-            if (result == MessageBoxResult.Yes)
+            if (result == MessageBoxResult.Yes && AppState != AppState.Result)
             {
                 _testTimer.Stop();
                 _selectedAnswers = new List<List<int>>();
@@ -319,7 +316,6 @@ namespace SkillChecker.ViewModels
                 CurrentMultipleSelected = new List<int>();
                 CurrentTextAnswer = "";
                 SelectedTestName = "";
-                ProgressValue = 0;
                 TimerVisibility = Visibility.Collapsed;
                 TimerText = "";
                 AppState = AppState.Auth;

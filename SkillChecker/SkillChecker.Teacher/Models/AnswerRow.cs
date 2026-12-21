@@ -1,4 +1,4 @@
-namespace SkillChecker.Teacher.Models
+﻿namespace SkillChecker.Teacher.Models
 {
     public class AnswerRow
     {
@@ -9,7 +9,6 @@ namespace SkillChecker.Teacher.Models
         public bool IsCorrect { get; set; }
 
         public string Header { get => Number + ". " + QuestionText; }
-        public string YourAnswerText { get => "Ответ: " + YourAnswer; }
-        public string CorrectAnswerText { get => "Правильный: " + CorrectAnswer; }
+
     }
 }

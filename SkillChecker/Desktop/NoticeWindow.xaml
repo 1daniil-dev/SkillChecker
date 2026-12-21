@@ -1,0 +1,20 @@
+﻿<Window x:Class="SkillChecker.Desktop.NoticeWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="460" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" WindowStartupLocation="CenterScreen">
+    <StackPanel Margin="24,20">
+        <DockPanel Margin="0,0,0,15">
+            <TextBlock x:Name="Symbol" FontFamily="Segoe MDL2 Assets" FontSize="22" VerticalAlignment="Center"
+                       Margin="0,0,12,0" Text="&#xE946;" Foreground="{DynamicResource AccentText}"/>
+            <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="21" TextWrapping="Wrap"/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="310">
+            <TextBlock x:Name="Description" FontSize="15" TextWrapping="Wrap" LineHeight="22"/>
+        </ScrollViewer>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button x:Name="Cancel" MinWidth="94" IsCancel="True" Margin="0,0,10,0" Content="Нет"/>
+            <Button x:Name="Accept" MinWidth="94" Content="ОК" Style="{StaticResource ActionButton}" Click="Accept_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

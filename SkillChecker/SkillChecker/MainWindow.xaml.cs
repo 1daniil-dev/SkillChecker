@@ -8,6 +8,11 @@ namespace SkillChecker
     {
         private MainViewModel _viewModel;
 
+        private void ToggleTheme(object sender, RoutedEventArgs e)
+        {
+            Desktop.Theme.Toggle();
+        }
+
         public MainWindow()
         {
             InitializeComponent();
@@ -29,6 +34,10 @@ namespace SkillChecker
                 {
                     _viewModel.CancelTestCommand.Execute(null);
                     e.Handled = true;
+                }
+                else if (_viewModel.IsCurrentText)
+                {
+                    return;
                 }
                 else if (e.Key == Key.D1 || e.Key == Key.NumPad1)
                 {
@@ -94,8 +103,7 @@ namespace SkillChecker
 
         private void ShowHotkeys_Click(object sender, RoutedEventArgs e)
         {
-            string text = "Горячие клавиши:\n\n" +
-                "Тестирование:\n" +
+            string text = "Тестирование:\n" +
                 "  Enter — следующий вопрос\n" +
                 "  Esc — выйти из теста\n" +
                 "  1-6 — выбрать вариант ответа\n\n" +
@@ -106,17 +114,16 @@ namespace SkillChecker
                 "  Enter — начать тест\n\n" +
                 "Результат:\n" +
                 "  Enter — начать заново";
-            MessageBox.Show(text, "Горячие клавиши", MessageBoxButton.OK, MessageBoxImage.Information);
+            SkillChecker.Desktop.NoticeWindow.Present(text, "Горячие клавиши", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void ShowAbout_Click(object sender, RoutedEventArgs e)
         {
             string text = "SkillChecker — Система тестирования учащихся\n\n" +
-                "Версия 1.3\n\n" +
                 "Клиент-серверная система для проведения тестов.\n" +
                 "Преподаватель запускает сервер, студенты\n" +
                 "подключаются через клиент и проходят тестирование.";
-            MessageBox.Show(text, "О программе", MessageBoxButton.OK, MessageBoxImage.Information);
+            SkillChecker.Desktop.NoticeWindow.Present(text, "О программе", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 }

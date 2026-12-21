@@ -55,7 +55,6 @@ namespace SkillChecker.ViewModels
         private List<int> _currentMultipleSelected;
         private int _questionNumber;
         private int _totalQuestions;
-        private double _progressValue;
 
         private string _nextButtonText;
         private bool _canGoBack;
@@ -108,7 +107,7 @@ namespace SkillChecker.ViewModels
             _serverPort = "9000";
             _studentName = "";
             _studentGroup = "";
-            _statusMessage = "Введите IP сервера и подключитесь";
+            _statusMessage = "";
             _isConnected = false;
             _testCountText = "";
             _isNameError = false;
@@ -127,7 +126,6 @@ namespace SkillChecker.ViewModels
             _currentMultipleSelected = new List<int>();
             _questionNumber = 0;
             _totalQuestions = 0;
-            _progressValue = 0;
             _nextButtonText = "Далее";
             _canGoBack = false;
 
@@ -159,6 +157,12 @@ namespace SkillChecker.ViewModels
             NextQuestionCommand = new RelayCommand(ExecuteNextQuestion, CanNextQuestion);
             PrevQuestionCommand = new RelayCommand(ExecutePrevQuestion, CanPrevQuestion);
             GoToQuestionCommand = new RelayCommand(ExecuteGoToQuestion);
+            ReviewCommand = new RelayCommand(p =>
+            {
+                SaveCurrentAnswer();
+                ShowReview();
+            });
+            FlagCommand = new RelayCommand(p => ToggleFlag());
             SubmitCommand = new RelayCommand(ExecuteSubmit);
             SelectTestCardCommand = new RelayCommand(ExecuteSelectTestCard);
             StartFromWaitCommand = new RelayCommand(ExecuteStartFromWait, CheckCanStartFromWait);
@@ -312,12 +316,6 @@ namespace SkillChecker.ViewModels
             set { _totalQuestions = value; OnPropertyChanged(); }
         }
 
-        public double ProgressValue
-        {
-            get => _progressValue;
-            set { _progressValue = value; OnPropertyChanged(); }
-        }
-
         public string NextButtonText
         {
             get => _nextButtonText;
@@ -444,6 +442,8 @@ namespace SkillChecker.ViewModels
         public RelayCommand NextQuestionCommand { get; private set; }
         public RelayCommand PrevQuestionCommand { get; private set; }
         public RelayCommand GoToQuestionCommand { get; private set; }
+        public RelayCommand ReviewCommand { get; }
+        public RelayCommand FlagCommand { get; }
         public RelayCommand SubmitCommand { get; private set; }
         public RelayCommand SelectTestCardCommand { get; private set; }
         public RelayCommand StartFromWaitCommand { get; private set; }

@@ -4,6 +4,8 @@
     {
         public string QuestionText { get; set; } = "";
         public int SelectedIndex { get; set; } = -1;
+        [System.Text.Json.Serialization.JsonIgnore]
+        public List<int> CorrectIndices { get; set; } = new List<int>();
         public int CorrectIndex { get; set; }
         public bool IsCorrect { get; set; }
         public string QuestionType { get; set; } = QuestionTypes.Single;
