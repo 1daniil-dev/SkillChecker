@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using SkillChecker.Teacher.Models;
@@ -75,12 +75,32 @@ namespace SkillChecker.Teacher
             string tag = item != null ? (item.Tag as string ?? "") : "";
 
             OverviewPanel.Visibility = tag == "overview" ? Visibility.Visible : Visibility.Collapsed;
+            Sidebar.Visibility = OverviewPanel.Visibility;
+            HeaderBrand.Visibility = tag == "overview" ? Visibility.Collapsed : Visibility.Visible;
+            AllResults.Visibility = OverviewPanel.Visibility;
+            HeaderActions.Visibility = HeaderBrand.Visibility;
             TestsPanel.Visibility = tag == "tests" ? Visibility.Visible : Visibility.Collapsed;
             ResultsPanel.Visibility = tag == "results" ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void ShowTests(object sender, RoutedEventArgs e)
+        private void OpenOverviewTest(object sender, RoutedEventArgs e)
         {
+            if (_viewModel.OverviewTest != null) OpenPreview(_viewModel.OverviewTest.Name);
+        }
+
+        private void ChooseTest(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button button && button.DataContext is TestInfo test)
+            {
+                _viewModel.ShowTestOverview(test);
+                TestPicker.IsOpen = false;
+                NavList.SelectedIndex = 0;
+            }
+        }
+
+        private void ShowTestList(object sender, RoutedEventArgs e)
+        {
+            TestPicker.IsOpen = false;
             NavList.SelectedItem = TestsTab;
         }
 

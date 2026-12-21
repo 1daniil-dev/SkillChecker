@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Net;
@@ -25,32 +25,41 @@ namespace SkillChecker.Teacher.ViewModels
 
         private readonly System.Windows.Threading.DispatcherTimer _scheduleTimer = new System.Windows.Threading.DispatcherTimer();
         private DateTime? _nextStart;
-        public string BannerTitle { get; private set; } = "Сервер остановлен";
-        public string BannerDetails { get; private set; } = "";
-
-        private void UpdateBanner()
+        private string? _overviewName;
+        public TestInfo? OverviewTest { get; private set; }
+        public string BannerTitle => OverviewTest?.Name ?? "Нет тестов";
+        public string BannerStatus => OverviewTest?.StatusText ?? "Создайте первый тест";
+        public string BannerDetails
         {
-            if (!IsServerRunning) return;
+            get
+            {
+                if (OverviewTest == null) return "";
+                if (OverviewTest.DetailsText.Length == 0) return OverviewTest.QuestionCountText;
+                return OverviewTest.QuestionCountText + "  ·  " + OverviewTest.DetailsText;
+            }
+        }
 
-            int count = 0;
+        public void ShowTestOverview(TestInfo? test)
+        {
+            OverviewTest = test;
+            _overviewName = test?.Name;
+            OnPropertyChanged(nameof(OverviewTest));
+            OnPropertyChanged(nameof(BannerTitle));
+            OnPropertyChanged(nameof(BannerStatus));
+            OnPropertyChanged(nameof(BannerDetails));
+            RefreshOverview();
+        }
+
+        private void RestoreOverview()
+        {
+            TestInfo? previous = null;
             TestInfo? available = null;
             foreach (var test in Tests)
             {
-                if (test.StatusLevel != 0 || test.QuestionCount == 0) continue;
-                count++;
-                available = test;
+                if (test.Name == _overviewName) previous = test;
+                if (available == null && test.StatusLevel == 0 && test.QuestionCount > 0) available = test;
             }
-
-            BannerTitle = count == 0 ? "Нет доступных тестов" : "Доступно тестов: " + count;
-            BannerDetails = _nextStart.HasValue ? "Ближайший старт: " + _nextStart.Value.ToString("dd.MM HH:mm") : "Всего в списке: " + Tests.Count;
-            if (count == 1 && available != null)
-            {
-                BannerTitle = available.Name;
-                BannerDetails = available.QuestionCountText;
-                if (available.DetailsText.Length > 0) BannerDetails += "   ·   " + available.DetailsText;
-            }
-            OnPropertyChanged(nameof(BannerTitle));
-            OnPropertyChanged(nameof(BannerDetails));
+            ShowTestOverview(previous ?? available ?? (Tests.Count > 0 ? Tests[0] : null));
         }
         private const int ServerPort = 9000;
 
@@ -318,7 +327,6 @@ namespace SkillChecker.Teacher.ViewModels
             _server.ResultSubmitted += OnResultSubmitted;
             _server.Start();
             IsServerRunning = true;
-            UpdateBanner();
             ServerStatusText = "Сервер запущен";
         }
 
@@ -472,7 +480,7 @@ namespace SkillChecker.Teacher.ViewModels
                 Tests.Add(info);
             }
             TestsInfoText = "Тестов: " + Tests.Count;
-            UpdateBanner();
+            RestoreOverview();
             if (_nextStart.HasValue) _scheduleTimer.Start();
         }
 
@@ -755,10 +763,20 @@ namespace SkillChecker.Teacher.ViewModels
             }
         }
 
+        private void RefreshOverview()
+        {
+            var rows = new List<ResultRow>();
+            foreach (var row in Results)
+            {
+                if (row.TestName == _overviewName) rows.Add(row);
+            }
+            Overview = new Dashboard(rows);
+            OnPropertyChanged(nameof(Overview));
+        }
+
         private void RefreshStats()
         {
-            Overview = new Dashboard(Results);
-            OnPropertyChanged(nameof(Overview));
+            RefreshOverview();
             RefreshFilteredStats();
         }
 

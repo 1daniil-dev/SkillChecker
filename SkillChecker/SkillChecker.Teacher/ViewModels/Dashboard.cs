@@ -20,31 +20,37 @@ namespace SkillChecker.Teacher.ViewModels
 
     public sealed class Dashboard
     {
-        public List<ResultRow> Recent { get; } = new List<ResultRow>();
+        public List<ResultRow> Rows { get; } = new List<ResultRow>();
+        public string GroupLabel { get; }
         public int Participants { get; }
         public int Submissions { get; }
         public string Average { get; }
         public List<ScoreBand> Bands { get; } = new List<ScoreBand>
         {
-            new ScoreBand("< 50%", "#A46EFF"),
-            new ScoreBand("50–<75%", "#389DFF"),
-            new ScoreBand("75–<90%", "#4BDBA2"),
-            new ScoreBand("≥ 90%", "#FFCA65")
+            new ScoreBand("≥ 90%", "#83E2C2"),
+            new ScoreBand("75–<90%", "#84B1CA"),
+            new ScoreBand("50–<75%", "#AB9ACB"),
+            new ScoreBand("< 50%", "#D99F82")
         };
 
         public Dashboard(IEnumerable<ResultRow> rows)
         {
             var students = new HashSet<(string, string)>();
+            var groups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             double sum = 0;
             foreach (var row in rows)
             {
-                if (Recent.Count < 4) Recent.Add(row);
+                Rows.Add(row);
+                groups.Add(row.Group.Trim());
                 students.Add((row.StudentName.Trim().ToUpperInvariant(), row.Group.Trim().ToUpperInvariant()));
                 sum += row.Score;
                 Submissions++;
-                int index = row.Score < 50 ? 0 : row.Score < 75 ? 1 : row.Score < 90 ? 2 : 3;
+                int index = row.Score < 50 ? 3 : row.Score < 75 ? 2 : row.Score < 90 ? 1 : 0;
                 Bands[index].Count++;
             }
+            Rows.Sort((left, right) => right.Date.CompareTo(left.Date));
+            for (int i = 0; i < Rows.Count; i++) Rows[i].Position = i + 1;
+            GroupLabel = groups.Count == 1 && !groups.Contains("") ? Rows[0].Group : "Все группы";
             Participants = students.Count;
             Average = Submissions == 0 ? "—" : (sum / Submissions).ToString("0.#") + "%";
 
