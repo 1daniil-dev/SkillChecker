@@ -72,7 +72,9 @@ namespace SkillChecker.Teacher.ViewModels
         private bool _isServerRunning;
         private string _ipAddressText = "";
         private string _portText = "";
-        private string _copyButtonText = "Копировать";
+        private enum CopyTarget { Address, LessonCode }
+        private CopyTarget? _copyTarget;
+        private bool _copySucceeded;
         private string _testSearch = "";
         private int _testFilter;
         private string _totalValue = "0";
@@ -118,11 +120,11 @@ namespace SkillChecker.Teacher.ViewModels
 
         public TeacherViewModel()
         {
-            CopyAddressCommand = new RelayCommand(async _ => await CopyAsync(_ipList[0] + "\n" + ServerPort));
+            CopyAddressCommand = new RelayCommand(async _ => await CopyAsync(CopyTarget.Address, _ipList[0] + "\n" + ServerPort));
             CopyLessonCodeCommand = new RelayCommand(async _ =>
             {
                 if (IsServerRunning && _server.Lesson.Code is string code)
-                    await CopyAsync(code);
+                    await CopyAsync(CopyTarget.LessonCode, code);
             }, _ => IsServerRunning && _server.Lesson.Code != null);
             CreateTestCommand = new RelayCommand(p => OpenEditorRequested?.Invoke(null));
             TestsView = new ListCollectionView(Tests);
@@ -193,11 +195,9 @@ namespace SkillChecker.Teacher.ViewModels
             set { _portText = value; OnPropertyChanged(); }
         }
 
-        public string CopyButtonText
-        {
-            get => _copyButtonText;
-            set { _copyButtonText = value; OnPropertyChanged(); }
-        }
+        public string AddressLabel => _copyTarget == CopyTarget.Address
+            ? (_copySucceeded ? "IP и порт скопированы" : "Ошибка копирования")
+            : "Порт " + PortText;
 
         private RelayCommand TestAction(Action<TestInfo> action)
         {
@@ -293,7 +293,9 @@ namespace SkillChecker.Teacher.ViewModels
             }
         }
 
-        public string LessonLabel => _server.Lesson.Code is string code ? "Код " + code.Insert(3, " ") : "Вход без кода";
+        public string LessonLabel => _copyTarget == CopyTarget.LessonCode
+            ? (_copySucceeded ? "Скопировано ✓" : "Не удалось")
+            : (_server.Lesson.Code is string code ? "Код " + code.Insert(3, " ") : "Вход без кода");
         public string LessonAction => _server.Lesson.Code == null ? "Включить код" : "Отключить код";
 
         public void ToggleLessonCode()
@@ -307,6 +309,7 @@ namespace SkillChecker.Teacher.ViewModels
                 "Отключить код занятия?", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
             _server.Lesson.SetRequired(enable);
+            if (_copyTarget == CopyTarget.LessonCode) _copyTarget = null;
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
             OnPropertyChanged(nameof(LessonLabel));
             OnPropertyChanged(nameof(LessonAction));
@@ -433,20 +436,28 @@ namespace SkillChecker.Teacher.ViewModels
 
         private int _copyVersion;
 
-        private async Task CopyAsync(string text)
+        private void ShowCopyFeedback(CopyTarget? target)
+        {
+            _copyTarget = target;
+            OnPropertyChanged(nameof(LessonLabel));
+            OnPropertyChanged(nameof(AddressLabel));
+        }
+
+        private async Task CopyAsync(CopyTarget target, string text)
         {
             int version = ++_copyVersion;
             try
             {
                 Clipboard.SetText(text);
-                CopyButtonText = "Скопировано ✓";
+                _copySucceeded = true;
             }
             catch
             {
-                CopyButtonText = "Не удалось";
+                _copySucceeded = false;
             }
+            ShowCopyFeedback(target);
             await Task.Delay(2000);
-            if (version == _copyVersion) CopyButtonText = "Копировать";
+            if (version == _copyVersion) ShowCopyFeedback(null);
         }
 
         private void LoadTests()
