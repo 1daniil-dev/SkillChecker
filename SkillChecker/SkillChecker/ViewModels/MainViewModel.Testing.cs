@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using SkillChecker.Common.Models;
 using SkillChecker.Models;
 using SkillChecker.Services;
@@ -83,9 +83,7 @@ namespace SkillChecker.ViewModels
 
         private void AutoSubmit()
         {
-            SaveCurrentAnswer();
-            MessageBox.Show("Время вышло! Ответы отправлены.", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Warning);
-            ShowResult();
+            ShowResult(true);
         }
 
         private void SaveCurrentAnswer()
@@ -313,7 +311,7 @@ namespace SkillChecker.ViewModels
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
 
-            if (result == MessageBoxResult.Yes)
+            if (result == MessageBoxResult.Yes && AppState != AppState.Result)
             {
                 _testTimer.Stop();
                 _selectedAnswers = new List<List<int>>();

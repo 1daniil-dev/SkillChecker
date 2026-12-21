@@ -176,6 +176,7 @@ namespace SkillChecker.Services
                         {
                             sa.QuestionType = QuestionTypes.Multiple;
                         }
+                        sa.CorrectIndices = correctIndices;
                         sa.CorrectIndex = correctIndices.Count > 0 ? correctIndices[0] : 0;
 
                         if (i < answers.Count && answers[i].Count > 0)
@@ -200,6 +201,11 @@ namespace SkillChecker.Services
 
                     result.Answers.Add(sa);
                 }
+            }
+            else
+            {
+                throw new InvalidOperationException(parts.Length > 1 && parts[0] == Cmd.Error
+                    ? parts[1] : "Сервер не подтвердил приём ответов.");
             }
             return result;
         }
