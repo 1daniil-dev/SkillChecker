@@ -41,9 +41,14 @@ namespace SkillChecker.ViewModels
                     return;
                 }
 
-                ApplyCatalog(_ready ? await _clientService.GetTestsAsync() :
-                    await _clientService.ConnectAsync(host, port, ConfirmCertificate));
-                _ready = false;
+                string? code = WithoutCode ? null : LessonCode.Replace(" ", "");
+                if (code != null && (code.Length != 6 || !code.All(char.IsAsciiDigit)))
+                {
+                    StatusMessage = "Введите шесть цифр кода занятия.";
+                    return;
+                }
+                ApplyCatalog(await _clientService.ConnectAsync(host, port, code));
+                WithoutCode = false;
                 IsConnected = true;
             }
             catch (Exception ex)
@@ -59,15 +64,6 @@ namespace SkillChecker.ViewModels
             {
                 Busy = false;
             }
-        }
-
-        private static bool ConfirmCertificate(string fingerprint, bool changed)
-        {
-            string message = changed ? "Сертификат изменился. Соединение остановлено. Если преподаватель не менял сертификат, выберите «Нет».\n\n" : "";
-            message += "Сверьте все группы цифр и букв с преподавателем. В его приложении откройте «Обзор» → «Сертификат».\n\n" +
-                fingerprint + "\n\nОтпечатки совпадают? Доверять этому сертификату?";
-            return Desktop.NoticeWindow.Present(message, "Проверка сертификата", MessageBoxButton.YesNo,
-                MessageBoxImage.Warning) == MessageBoxResult.Yes;
         }
 
         private void ApplyCatalog(List<TestListing> entries)

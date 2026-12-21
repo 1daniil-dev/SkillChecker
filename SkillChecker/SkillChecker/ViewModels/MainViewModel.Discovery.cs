@@ -4,7 +4,6 @@ using System.Threading;
 using System.Windows;
 using SkillChecker.Commands;
 using SkillChecker.Common.Protocol;
-using SkillChecker.Services;
 
 namespace SkillChecker.ViewModels
 {
@@ -12,7 +11,21 @@ namespace SkillChecker.ViewModels
     {
         private CancellationTokenSource? _search;
         private bool _manual;
-        private bool _ready;
+        private string _lessonCode = "";
+        private bool _withoutCode;
+        public string LessonCode
+        {
+            get => _lessonCode;
+            set { _lessonCode = value; OnPropertyChanged(); }
+        }
+
+        public bool WithoutCode
+        {
+            get => _withoutCode;
+            set { _withoutCode = value; LessonCode = ""; OnPropertyChanged(); OnPropertyChanged(nameof(CodeEnabled)); }
+        }
+
+        public bool CodeEnabled => !WithoutCode;
         private string _discoveryStatus = "";
         private DiscoveredServer? _selectedServer;
 
@@ -21,7 +34,6 @@ namespace SkillChecker.ViewModels
         public List<DiscoveredServer> Servers { get; private set; } = new();
         public Visibility ManualVisibility => _manual ? Visibility.Visible : Visibility.Collapsed;
         public Visibility ListVisibility => !_manual && Servers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        public string ConnectLabel => _ready ? "К тестам  →" : "Подключиться  →";
         public string DiscoveryStatus
         {
             get => _discoveryStatus;
@@ -45,9 +57,6 @@ namespace SkillChecker.ViewModels
         {
             _search?.Cancel();
             _search = null;
-            if (_ready) _clientService.Disconnect();
-            _ready = false;
-            OnPropertyChanged(nameof(ConnectLabel));
             ConnectionNotice = "";
             StatusMessage = "";
         }
@@ -88,8 +97,6 @@ namespace SkillChecker.ViewModels
                     DiscoveryStatus = "Сервер не найден. Введите адрес вручную";
                 else if (servers.Count > 1)
                     DiscoveryStatus = "Выберите сервер преподавателя";
-                else if (ClientService.HasSavedCertificate(servers[0]))
-                    await ConnectTrustedAsync(servers[0], search.Token);
             }
             catch (OperationCanceledException) when (search.IsCancellationRequested) { }
             catch (Exception ex) when (ex is SocketException or NetworkInformationException)
@@ -101,29 +108,6 @@ namespace SkillChecker.ViewModels
             finally
             {
                 if (_search == search) _search = null;
-            }
-        }
-
-        private async Task ConnectTrustedAsync(DiscoveredServer server, CancellationToken token)
-        {
-            Busy = true;
-            DiscoveryStatus = "Подключаемся к преподавателю…";
-            try
-            {
-                await _clientService.ConnectAsync(server.Host, server.Port, (_, _) => false);
-                if (token.IsCancellationRequested) return;
-                _ready = true;
-                OnPropertyChanged(nameof(ConnectLabel));
-                DiscoveryStatus = "Подключено к преподавателю";
-            }
-            catch (Exception)
-            {
-                _clientService.Disconnect();
-                DiscoveryStatus = "Проверьте сервер и нажмите «Подключиться»";
-            }
-            finally
-            {
-                Busy = false;
             }
         }
     }

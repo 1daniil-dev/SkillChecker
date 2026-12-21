@@ -6,6 +6,7 @@ namespace SkillChecker.Common.Protocol
 {
     public sealed class ProtocolClient : IDisposable
     {
+        private readonly string? _code;
         private readonly string _host;
         private readonly int _port;
         private readonly string _fingerprint;
@@ -20,8 +21,9 @@ namespace SkillChecker.Common.Protocol
         public event Action<string>? StatusChanged;
         public event Action? SettingsChanged;
 
-        public ProtocolClient(string host, int port, string fingerprint)
+        public ProtocolClient(string host, int port, string fingerprint, string? code = null)
         {
+            _code = code;
             _host = host;
             _port = port;
             _fingerprint = fingerprint;
@@ -40,10 +42,23 @@ namespace SkillChecker.Common.Protocol
                     _socket = new TcpClient();
                     await _socket.ConnectAsync(_host, _port, timeout.Token).ConfigureAwait(false);
                     _stream = await SecureChannel.ConnectAsync(_socket.GetStream(), _host, _fingerprint, timeout.Token).ConfigureAwait(false);
+                    if (_code != null)
+                    {
+                        var hello = ProtocolMessage.Request(ProtocolMessage.Hello, LessonHandshake.Mode);
+                        await hello.SendAsync(_stream, timeout.Token).ConfigureAwait(false);
+                        var challenge = await ProtocolMessage.ReadAsync(_stream, timeout.Token).ConfigureAwait(false);
+                        if (challenge.Response<string>(hello, "JOIN") != LessonHandshake.Mode)
+                            throw new ProtocolException("Сервер не поддерживает вход по коду.");
+                        await LessonHandshake.VerifyAsync(_stream, hello, _code, _fingerprint, false, timeout.Token).ConfigureAwait(false);
+                        var accepted = await ProtocolMessage.ReadAsync(_stream, timeout.Token).ConfigureAwait(false);
+                        if (!accepted.Response<bool>(hello, ProtocolMessage.Hello))
+                            throw new ProtocolException("Вход не подтверждён.");
+                    }
                     var responses = Channel.CreateBounded<ProtocolMessage>(1);
                     _responses = responses.Reader;
                     _ = ReceiveAsync(_stream, responses.Writer);
-                    await ExchangeAsync<bool>(ProtocolMessage.Hello, true, ProtocolMessage.Hello, timeout.Token).ConfigureAwait(false);
+                    if (_code == null)
+                        await ExchangeAsync<bool>(ProtocolMessage.Hello, true, ProtocolMessage.Hello, timeout.Token).ConfigureAwait(false);
                     if (!_monitoring)
                     {
                         _monitoring = true;
@@ -54,7 +69,7 @@ namespace SkillChecker.Common.Protocol
                 SetStatus("");
                 return result;
             }
-            catch (ServerReplyException) when (type != ProtocolMessage.Hello && _monitoring)
+            catch (ServerReplyException) when (type != ProtocolMessage.Hello && _monitoring && _responses != null)
             {
                 throw;
             }

@@ -194,8 +194,22 @@
                                     </TextBox>
                                 </StackPanel>
                             </Grid>
+                            <Grid Margin="0,16,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="Код занятия" FontWeight="SemiBold"/>
+                                    <TextBox Style="{StaticResource EntryField}" AutomationProperties.Name="Код занятия"
+                                             IsEnabled="{Binding CodeEnabled}" MaxLength="7"
+                                             Text="{Binding LessonCode, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="2" Content="Без кода" VerticalAlignment="Bottom" Margin="0,0,0,12"
+                                          Foreground="{DynamicResource Ink}" IsChecked="{Binding WithoutCode}"
+                                          ToolTip="Только если преподаватель отключил код. При первом входе сервер будет принят на доверии."/>
+                            </Grid>
                             <TextBlock Style="{StaticResource EntryMessage}"/>
-                            <Button Content="{Binding ConnectLabel}" IsDefault="True" Style="{StaticResource ActionButton}" Command="{Binding ConnectCommand}"
+                            <Button Content="Подключиться  →" IsDefault="True" Style="{StaticResource ActionButton}" Command="{Binding ConnectCommand}"
                                     FontSize="17" Height="47" Margin="0,23,0,0"/>
                         </StackPanel>
                     </StackPanel>

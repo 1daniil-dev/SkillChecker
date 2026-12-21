@@ -146,6 +146,7 @@ namespace SkillChecker.Teacher.ViewModels
             _scheduleTimer.Interval = TimeSpan.FromSeconds(1);
             _scheduleTimer.Tick += (sender, args) =>
             {
+                OnPropertyChanged(nameof(LessonLabel));
                 if (_nextStart <= DateTime.Now) LoadTests();
             };
             ShowAddresses();
@@ -286,7 +287,23 @@ namespace SkillChecker.Teacher.ViewModels
             }
         }
 
-        public string CertificateFingerprint => _server.CertificateFingerprint;
+        public string LessonLabel => _server.Lesson.Code is string code ? "Код " + code.Insert(3, " ") : "Вход без кода";
+        public string LessonAction => _server.Lesson.Code == null ? "Включить код" : "Отключить код";
+
+        public void ToggleLessonCode()
+        {
+            bool enable = _server.Lesson.Code == null;
+            if (!enable && Desktop.NoticeWindow.Present(
+                "До перезапуска приложения любой пользователь в сети сможет войти без кода. " +
+                "При первом подключении компьютер учащегося автоматически доверится найденному серверу. " +
+                "Если кто-то выдаст себя за преподавателя, учащийся может подключиться к нему.\n\n" +
+                "Соединение останется зашифрованным. Отключить код для новых подключений?",
+                "Отключить код занятия?", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
+            _server.Lesson.SetRequired(enable);
+            OnPropertyChanged(nameof(LessonLabel));
+            OnPropertyChanged(nameof(LessonAction));
+        }
         public string TestsFolderPath { get => _server.TestsFolderPath; }
 
         public void Stop()
@@ -500,7 +517,7 @@ namespace SkillChecker.Teacher.ViewModels
                 Tests.Add(info);
             }
             RestoreOverview();
-            if (_nextStart.HasValue) _scheduleTimer.Start();
+            _scheduleTimer.Start();
         }
 
         private void LoadResults()
