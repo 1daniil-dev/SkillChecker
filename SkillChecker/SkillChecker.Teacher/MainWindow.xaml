@@ -262,12 +262,13 @@
         </Border>
         <DockPanel Grid.Column="1" Margin="24,0,24,24">
             <DockPanel DockPanel.Dock="Top" Height="78">
-                <ContentControl x:Name="HeaderBrand" Style="{StaticResource Brand}" VerticalAlignment="Center" Margin="0,0,22,0"/>
+                <DockPanel x:Name="HeaderBrand" Width="{Binding Width, ElementName=Sidebar}" LastChildFill="True">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource ThemeButton}" Click="ToggleTheme" Margin="0,0,49,0"/>
+                    <ContentControl Style="{StaticResource Brand}" VerticalAlignment="Center"/>
+                </DockPanel>
                 <Button x:Name="AllResults" DockPanel.Dock="Right" Content="Все результаты   →" Click="ShowResults" VerticalAlignment="Center"/>
-                <StackPanel x:Name="HeaderActions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource ThemeButton}" Click="ToggleTheme"/>
-                    <Button Content="＋  Создать тест" Style="{StaticResource ActionButton}" Command="{Binding CreateTestCommand}" Margin="12,0,0,0"/>
-                </StackPanel>
+                <Button x:Name="HeaderActions" DockPanel.Dock="Right" VerticalAlignment="Center"
+                        Content="＋  Создать тест" Style="{StaticResource ActionButton}" Command="{Binding CreateTestCommand}"/>
                 <ListBox x:Name="NavList" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                          ItemContainerStyle="{StaticResource NavItemStyle}" SelectionChanged="NavList_SelectionChanged">
