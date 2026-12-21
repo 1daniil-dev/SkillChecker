@@ -16,6 +16,15 @@ namespace SkillChecker.Teacher.Views
             _viewModel = viewModel;
             _testName = testName;
             TestNameText.Text = testName;
+            for (int i = 0; i < 60; i++)
+            {
+                string value = i.ToString("D2", CultureInfo.InvariantCulture);
+                if (i < 24)
+                {
+                    StartHour.Items.Add(value);
+                }
+                StartMinute.Items.Add(value);
+            }
             LoadSettings();
         }
 
@@ -32,7 +41,8 @@ namespace SkillChecker.Teacher.Views
             {
                 ScheduleBox.IsChecked = true;
                 StartDatePicker.SelectedDate = settings.StartTime.Value.Date;
-                StartTimeBox.Text = settings.StartTime.Value.ToString("HH:mm", CultureInfo.InvariantCulture);
+                StartHour.SelectedIndex = settings.StartTime.Value.Hour;
+                StartMinute.SelectedIndex = settings.StartTime.Value.Minute;
             }
             if (settings.TimeMinutes > 0)
             {
@@ -47,7 +57,6 @@ namespace SkillChecker.Teacher.Views
             ErrorText.Text = "";
 
             DateTime? startTime = null;
-            string timeText = StartTimeBox.Text.Trim();
             if (ScheduleBox.IsChecked == true)
             {
                 if (StartDatePicker.SelectedDate == null)
@@ -55,19 +64,12 @@ namespace SkillChecker.Teacher.Views
                     ErrorText.Text = "Укажите дату начала теста";
                     return;
                 }
-                if (timeText.Length == 0)
+                if (StartHour.SelectedIndex < 0 || StartMinute.SelectedIndex < 0)
                 {
-                    ErrorText.Text = "Укажите время начала (ЧЧ:мм)";
+                    ErrorText.Text = "Выберите часы и минуты начала теста";
                     return;
                 }
-
-                DateTime time;
-                if (!DateTime.TryParseExact(timeText, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out time))
-                {
-                    ErrorText.Text = "Время должно быть в формате ЧЧ:мм";
-                    return;
-                }
-                startTime = StartDatePicker.SelectedDate.Value.Date.Add(time.TimeOfDay);
+                startTime = StartDatePicker.SelectedDate.Value.Date.AddHours(StartHour.SelectedIndex).AddMinutes(StartMinute.SelectedIndex);
             }
 
             int minutes = 0;
