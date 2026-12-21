@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using SkillChecker.Common.Models;
 using SkillChecker.Models;
 using SkillChecker.Services;
@@ -218,7 +218,6 @@ namespace SkillChecker.ViewModels
             SelectedOptionIndex = -1;
             CurrentMultipleSelected = new List<int>();
             SelectedTestName = "";
-            ProgressValue = 0;
             TimerVisibility = Visibility.Collapsed;
             TimerText = "";
             IsConnected = false;

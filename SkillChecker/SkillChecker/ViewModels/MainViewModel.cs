@@ -55,7 +55,6 @@ namespace SkillChecker.ViewModels
         private List<int> _currentMultipleSelected;
         private int _questionNumber;
         private int _totalQuestions;
-        private double _progressValue;
 
         private string _nextButtonText;
         private bool _canGoBack;
@@ -127,7 +126,6 @@ namespace SkillChecker.ViewModels
             _currentMultipleSelected = new List<int>();
             _questionNumber = 0;
             _totalQuestions = 0;
-            _progressValue = 0;
             _nextButtonText = "Далее";
             _canGoBack = false;
 
@@ -316,12 +314,6 @@ namespace SkillChecker.ViewModels
         {
             get => _totalQuestions;
             set { _totalQuestions = value; OnPropertyChanged(); }
-        }
-
-        public double ProgressValue
-        {
-            get => _progressValue;
-            set { _progressValue = value; OnPropertyChanged(); }
         }
 
         public string NextButtonText

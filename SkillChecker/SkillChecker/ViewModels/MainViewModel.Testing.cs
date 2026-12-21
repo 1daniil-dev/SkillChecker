@@ -296,11 +296,6 @@ namespace SkillChecker.ViewModels
             CanGoBack = index > 0;
             NextButtonText = index == _questions.Count - 1 ? "К проверке" : "Далее  →";
             RefreshNavigation();
-
-            if (_questions.Count > 0)
-            {
-                ProgressValue = (double)(index + 1) / _questions.Count * 100;
-            }
         }
 
         private void ExecuteCancelTest(object? parameter)
@@ -321,7 +316,6 @@ namespace SkillChecker.ViewModels
                 CurrentMultipleSelected = new List<int>();
                 CurrentTextAnswer = "";
                 SelectedTestName = "";
-                ProgressValue = 0;
                 TimerVisibility = Visibility.Collapsed;
                 TimerText = "";
                 AppState = AppState.Auth;

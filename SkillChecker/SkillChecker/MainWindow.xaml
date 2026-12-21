@@ -339,13 +339,9 @@
                 </DockPanel>
                 <Border Style="{StaticResource Card}" Padding="24,18">
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Top">
-                            <TextBlock FontSize="21" FontWeight="SemiBold">
-                                Вопрос <Run Text="{Binding QuestionNumber, Mode=OneWay}"/> из <Run Text="{Binding TotalQuestions, Mode=OneWay}"/>
-                            </TextBlock>
-                            <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Maximum="100" Height="10" Margin="0,12,0,18"
-                                         BorderThickness="0" Background="{DynamicResource Tint}" Foreground="{DynamicResource Action}"/>
-                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" FontSize="21" FontWeight="SemiBold" Margin="0,0,0,16">
+                            Вопрос <Run Text="{Binding QuestionNumber, Mode=OneWay}"/> из <Run Text="{Binding TotalQuestions, Mode=OneWay}"/>
+                        </TextBlock>
                         <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,16,0,0" Margin="0,12,0,0">
                             <Grid Height="46">
                                 <Grid.ColumnDefinitions>

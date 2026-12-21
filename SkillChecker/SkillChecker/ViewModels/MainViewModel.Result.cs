@@ -12,7 +12,6 @@ namespace SkillChecker.ViewModels
             }
             SaveCurrentAnswer();
             _testTimer.Stop();
-            ProgressValue = 100;
 
             try
             {
