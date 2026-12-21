@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -96,25 +97,72 @@ namespace SkillChecker.Tests
         }
 
         [Fact]
-        public async Task Heartbeat_ReconnectsAfterServerRestart()
+        public async Task Plaintext_IsRejectedWithoutSendingCatalog()
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var client = new TcpClient();
+            await client.ConnectAsync(IPAddress.Loopback, _server.Port, timeout.Token);
+            var transport = client.GetStream();
+            await ProtocolFramer.WriteFrameAsync(transport, Commands.GetTests, timeout.Token);
+            try
+            {
+                var response = new byte[128];
+                int count = await transport.ReadAsync(response, timeout.Token);
+                Assert.True(count == 0 || response[0] == 21);
+            }
+            catch (IOException ex) when (ex.InnerException is SocketException)
+            {
+            }
+        }
+
+        [Fact]
+        public async Task UnsupportedVersion_ReturnsErrorWithMatchingId()
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var socket = new TcpClient();
+            await socket.ConnectAsync(IPAddress.Loopback, _server.Port, timeout.Token);
+            using var tls = await SecureChannel.ConnectAsync(socket.GetStream(), "127.0.0.1",
+                _server.CertificateFingerprint, timeout.Token);
+            var hello = ProtocolMessage.Request(ProtocolMessage.Hello, true) with { Version = 1 };
+            await hello.SendAsync(tls, timeout.Token);
+            var error = await ProtocolMessage.ReadAsync(tls, timeout.Token);
+            Assert.Equal(Commands.Error, error.Type);
+            Assert.Equal(hello.RequestId, error.RequestId);
+            Assert.Equal(ProtocolMessage.CurrentVersion, error.Version);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Heartbeat_RequiresOriginalCertificateAfterRestart(bool sameCertificate)
         {
             int port = _server.Port;
             using var client = Connect();
             var restored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var lost = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             await client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList);
             client.StatusChanged += status =>
             {
                 if (status.Length == 0) restored.TrySetResult();
+                else if (status.Contains("Сертификат")) blocked.TrySetResult();
                 else lost.TrySetResult();
             };
             _server.Stop();
             await lost.Task.WaitAsync(TimeSpan.FromSeconds(25));
             var restarted = new Server(port, _folder, IPAddress.Loopback);
             restarted.InitializeStorage();
-            restarted.Start(new X509Certificate2(_certificate));
+            restarted.Start(sameCertificate ? new X509Certificate2(_certificate) : SecureChannel.CreateCertificate());
             try
             {
+                if (!sameCertificate)
+                {
+                    await blocked.Task.WaitAsync(TimeSpan.FromSeconds(25));
+                    Assert.False(restored.Task.IsCompleted);
+                    await Assert.ThrowsAsync<CertificateMismatchException>(() =>
+                        client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList));
+                    return;
+                }
                 await restored.Task.WaitAsync(TimeSpan.FromSeconds(25));
                 Assert.Single(await client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList));
             }
