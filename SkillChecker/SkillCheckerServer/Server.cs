@@ -1,5 +1,9 @@
 ﻿using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Threading.Channels;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
 using SkillChecker.Common.Models;
 using SkillChecker.Common.Protocol;
 using System.Diagnostics;
@@ -8,8 +12,12 @@ namespace SkillCheckerServer
 {
     public partial class Server
     {
-        private TcpListener _listener;
-        private bool _isRunning;
+        private event Action? SettingsChanged;
+        private readonly TcpListener _listener;
+        private CancellationTokenSource? _shutdown;
+        private readonly SemaphoreSlim _connections = new SemaphoreSlim(128);
+        public string CertificateFingerprint { get; private set; } = "";
+        public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
         private Dictionary<string, List<Question>> _tests;
         private Dictionary<string, TestSettings> _testSettings;
         private string _testsFolder;
@@ -23,12 +31,19 @@ namespace SkillCheckerServer
         public string ResultsFolderPath { get => Path.Combine(Path.GetDirectoryName(_testsFolder) ?? "", "Results"); }
         public string DbPath { get => _dbPath; }
 
-        public Server(int port)
+        public Server(int port, string? storageRoot = null, IPAddress? address = null)
         {
-            _listener = new TcpListener(IPAddress.Any, port);
-            _isRunning = false;
+            _listener = new TcpListener(address ?? IPAddress.Any, port);
+
             _tests = new Dictionary<string, List<Question>>();
             _testSettings = new Dictionary<string, TestSettings>();
+            if (storageRoot != null)
+            {
+                _testsFolder = Path.Combine(storageRoot, "Tests");
+                _settingsFile = Path.Combine(_testsFolder, "test_settings.json");
+                _dbPath = Path.Combine(storageRoot, "Data", "skillchecker.db");
+                return;
+            }
             _testsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Tests");
             string solutionDir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", ".."));
             string sourceTestsFolder = Path.Combine(solutionDir, "SkillCheckerServer", "Tests");
@@ -54,85 +69,126 @@ namespace SkillCheckerServer
 
         public void Start()
         {
-            _listener.Start();
-            _isRunning = true;
-            Log("Сервер запущен на порту " + ((IPEndPoint)_listener.LocalEndpoint).Port);
-            Log("Папка тестов: " + _testsFolder);
-            Log("Ожидание подключений...");
-
-            Thread listenerThread = new Thread(AcceptClients);
-            listenerThread.IsBackground = true;
-            listenerThread.Start();
+            Start(TeacherCertificate.Load());
         }
 
-        private void AcceptClients()
+        public void Start(X509Certificate2 certificate)
         {
-            while (_isRunning)
+            if (_shutdown != null) throw new InvalidOperationException("Сервер уже запущен.");
+            try
             {
-                try
-                {
-                    TcpClient client = _listener.AcceptTcpClient();
-                    Thread thread = new Thread(() => HandleClient(client));
-                    thread.IsBackground = true;
-                    thread.Start();
-                }
-                catch
-                {
-                    break;
-                }
+                _listener.Start();
+                _shutdown = new CancellationTokenSource();
+                CertificateFingerprint = SecureChannel.Fingerprint(certificate);
+                _ = AcceptClientsAsync(certificate, _shutdown.Token);
+                Log("Сервер запущен на порту " + Port);
+            }
+            catch
+            {
+                certificate.Dispose();
+                throw;
             }
         }
 
         public void Stop()
         {
-            _isRunning = false;
+            _shutdown?.Cancel();
             _listener.Stop();
-            Log("Сервер остановлен.");
+            _shutdown = null;
         }
 
-        private void HandleClient(TcpClient client)
+        private async Task AcceptClientsAsync(X509Certificate2 certificate, CancellationToken token)
         {
-            string endPoint = client.Client.RemoteEndPoint?.ToString() ?? "?";
-
+            var active = new List<Task>();
             try
             {
-                client.ReceiveTimeout = 60000;
-                client.SendTimeout = 30000;
-                using (NetworkStream stream = client.GetStream())
+                while (!token.IsCancellationRequested)
                 {
-                    while (client.Connected)
+                    TcpClient client = await _listener.AcceptTcpClientAsync(token).ConfigureAwait(false);
+                    if (!_connections.Wait(0))
                     {
-                        string line;
-                        try
-                        {
-                            line = ProtocolFramer.ReadFrame(stream);
-                        }
-                        catch (EndOfStreamException)
-                        {
-                            break;
-                        }
-                        catch (ProtocolException ex)
-                        {
-                            Log("Некорректный фрейм от " + endPoint + ": " + ex.Message);
-                            break;
-                        }
-
-                        string[] parts = ProtocolHelper.ParseMessage(line);
-                        string command = parts[0];
-
-                        if (command == Commands.GetTest || command == Commands.CheckStart)
-                        {
-                            Log("Запрос теста от " + endPoint);
-                        }
-
-                        string response = ProcessCommand(command, parts, endPoint);
-                        ProtocolFramer.WriteFrame(stream, response);
+                        client.Dispose();
+                        continue;
                     }
+                    active.RemoveAll(task => task.IsCompleted);
+                    active.Add(HandleClientAsync(client, certificate, token));
+                }
+            }
+            catch (Exception ex) when (ex is SocketException || ex is OperationCanceledException || ex is ObjectDisposedException)
+            {
+                if (!token.IsCancellationRequested) Log("Ошибка приёма соединений: " + ex.Message);
+            }
+            finally
+            {
+                await Task.WhenAll(active).ConfigureAwait(false);
+                certificate.Dispose();
+            }
+        }
+
+        private async Task HandleClientAsync(TcpClient client, X509Certificate2 certificate, CancellationToken token)
+        {
+            var changes = Channel.CreateBounded<bool>(1);
+            void Notify() => changes.Writer.TryWrite(true);
+            try
+            {
+                using var tls = new SslStream(client.GetStream());
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(10));
+                await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+                {
+                    ServerCertificate = certificate,
+                    AllowTlsResume = false
+                }, timeout.Token).ConfigureAwait(false);
+                bool ready = false;
+                Task<bool> changed = changes.Reader.WaitToReadAsync(token).AsTask();
+                while (!token.IsCancellationRequested)
+                {
+                    timeout.CancelAfter(TimeSpan.FromSeconds(ready ? 35 : 10));
+                    Task<ProtocolMessage> read = ProtocolMessage.ReadAsync(tls, timeout.Token);
+                    while (ready && await Task.WhenAny(read, changed).ConfigureAwait(false) == changed)
+                    {
+                        await changed.ConfigureAwait(false);
+                        changes.Reader.TryRead(out _);
+                        await ProtocolMessage.Request(ProtocolMessage.SettingsChanged, true).SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                        changed = changes.Reader.WaitToReadAsync(token).AsTask();
+                    }
+                    var request = await read.ConfigureAwait(false);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(15));
+                    if (request.Version != ProtocolMessage.CurrentVersion || (!ready && request.Type != ProtocolMessage.Hello))
+                    {
+                        await request.Error("Обновите клиент SkillChecker до протокола v2.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                        return;
+                    }
+                    ProtocolMessage response;
+                    try
+                    {
+                        response = ProcessCommand(request);
+                    }
+                    catch (JsonException)
+                    {
+                        response = request.Error("Некорректные данные запроса.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Log("Ошибка обработки запроса: " + ex.Message);
+                        response = request.Error("Сервер не смог обработать запрос.");
+                    }
+                    await response.SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                    if (!ready) SettingsChanged += Notify;
+                    ready = true;
                 }
             }
             catch (Exception ex)
             {
-                Log("Ошибка клиента " + endPoint + ": " + ex.Message);
+                if (!token.IsCancellationRequested && ex is not EndOfStreamException)
+                    Log("Соединение закрыто: " + ex.Message);
+            }
+            finally
+            {
+                SettingsChanged -= Notify;
+                changes.Writer.TryComplete();
+                client.Dispose();
+                _connections.Release();
             }
         }
 

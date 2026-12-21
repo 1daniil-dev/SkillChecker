@@ -18,11 +18,13 @@ namespace SkillChecker
             InitializeComponent();
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
+            Closed += (_, _) => _viewModel.Close();
             KeyDown += MainWindow_KeyDown;
         }
 
         private void MainWindow_KeyDown(object? sender, KeyEventArgs e)
         {
+            if (_viewModel.Busy) return;
             if (_viewModel.AppState == AppState.Testing)
             {
                 if (e.Key == Key.Enter)

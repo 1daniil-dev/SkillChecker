@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+﻿using System.Buffers.Binary;
 using System.Text;
 
 namespace SkillChecker.Common.Protocol
@@ -11,15 +11,7 @@ namespace SkillChecker.Common.Protocol
         public static void WriteFrame(Stream stream, string payload)
         {
             if (stream == null) throw new ArgumentNullException(nameof(stream));
-            string safe = payload == null ? "" : payload;
-            byte[] body = Encoding.UTF8.GetBytes(safe);
-            if (body.Length > MaxFrameSize)
-            {
-                throw new ProtocolException(
-                    "Размер сообщения " + body.Length + " байт превышает лимит " + MaxFrameSize);
-            }
-            byte[] header = new byte[HeaderSize];
-            BinaryPrimitives.WriteInt32BigEndian(header, body.Length);
+            var (header, body) = EncodeFrame(payload);
             stream.Write(header, 0, header.Length);
             if (body.Length > 0)
             {
@@ -33,6 +25,60 @@ namespace SkillChecker.Common.Protocol
             if (stream == null) throw new ArgumentNullException(nameof(stream));
             byte[] header = new byte[HeaderSize];
             ReadExactly(stream, header, 0, HeaderSize);
+            int length = ReadLength(header);
+            if (length == 0)
+            {
+                return "";
+            }
+            byte[] body = new byte[length];
+            ReadExactly(stream, body, 0, length);
+            return Encoding.UTF8.GetString(body);
+        }
+
+        public static async Task WriteFrameAsync(Stream stream, string payload, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(stream);
+            cancellationToken.ThrowIfCancellationRequested();
+            var (header, body) = EncodeFrame(payload);
+            await stream.WriteAsync(header, cancellationToken).ConfigureAwait(false);
+            if (body.Length > 0)
+            {
+                await stream.WriteAsync(body, cancellationToken).ConfigureAwait(false);
+            }
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        public static async Task<string> ReadFrameAsync(Stream stream, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(stream);
+            byte[] header = new byte[HeaderSize];
+            await stream.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
+            int length = ReadLength(header);
+            if (length == 0)
+            {
+                return "";
+            }
+            byte[] body = new byte[length];
+            await stream.ReadExactlyAsync(body, cancellationToken).ConfigureAwait(false);
+            return Encoding.UTF8.GetString(body);
+        }
+
+        private static (byte[] Header, byte[] Body) EncodeFrame(string payload)
+        {
+            string safe = payload == null ? "" : payload;
+            byte[] body = Encoding.UTF8.GetBytes(safe);
+            if (body.Length > MaxFrameSize)
+            {
+                throw new ProtocolException(
+                    "Размер сообщения " + body.Length + " байт превышает лимит " + MaxFrameSize);
+            }
+            byte[] header = new byte[HeaderSize];
+            BinaryPrimitives.WriteInt32BigEndian(header, body.Length);
+            return (header, body);
+        }
+
+        private static int ReadLength(byte[] header)
+        {
             int length = BinaryPrimitives.ReadInt32BigEndian(header);
             if (length < 0)
             {
@@ -43,13 +89,7 @@ namespace SkillChecker.Common.Protocol
                 throw new ProtocolException(
                     "Длина фрейма " + length + " превышает лимит " + MaxFrameSize);
             }
-            if (length == 0)
-            {
-                return "";
-            }
-            byte[] body = new byte[length];
-            ReadExactly(stream, body, 0, length);
-            return Encoding.UTF8.GetString(body);
+            return length;
         }
 
         private static void ReadExactly(Stream stream, byte[] buffer, int offset, int count)

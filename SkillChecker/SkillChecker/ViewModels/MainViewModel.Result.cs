@@ -4,22 +4,26 @@ namespace SkillChecker.ViewModels
 {
     public partial class MainViewModel
     {
-        private void ShowResult(bool timedOut = false)
+        private async void ShowResult(bool timedOut = false)
         {
-            if (AppState != AppState.Testing && AppState != AppState.Review)
+            if (Busy || (AppState != AppState.Testing && AppState != AppState.Review))
             {
                 return;
             }
             SaveCurrentAnswer();
             _testTimer.Stop();
+            Busy = true;
 
             try
             {
-                TestResult result = _clientService.SubmitAnswers(StudentName, StudentGroup, _selectedTestName, _selectedAnswers, _textAnswers);
+                var submission = new Common.Protocol.Submission(StudentName, StudentGroup, _selectedTestName, _selectedAnswers, _textAnswers);
+                var result = await _clientService.SubmitAnswersAsync(submission);
+                if (result.Answers.Count != _questions.Count)
+                    throw new InvalidOperationException("Сервер вернул неполный результат.");
 
                 ResultScore = result.Score + "%";
                 ResultCorrect = (timedOut ? "Время вышло. Ответы отправлены автоматически. " : "") +
-                    "Правильных ответов: " + result.CorrectAnswers + " из " + result.TotalQuestions;
+                    "Правильных ответов: " + result.CorrectAnswers + " из " + result.Answers.Count;
 
                 IsPerfectScore = result.Score >= 100.0;
 
@@ -35,8 +39,8 @@ namespace SkillChecker.ViewModels
                 {
                     Question q = _questions[i];
                     List<int> selectedList = i < _selectedAnswers.Count ? _selectedAnswers[i] : new List<int>();
-                    int correctIdx = i < result.Answers.Count ? result.Answers[i].CorrectIndex : 0;
-                    bool isCorrect = i < result.Answers.Count && result.Answers[i].IsCorrect;
+                    int correctIdx = result.Answers[i].CorrectIndices.Count > 0 ? result.Answers[i].CorrectIndices[0] : -1;
+                    bool isCorrect = result.Answers[i].IsCorrect;
 
                     string selectedText = "";
                     string correctText = "";
@@ -46,7 +50,7 @@ namespace SkillChecker.ViewModels
                         string typed = i < _textAnswers.Count ? _textAnswers[i] : "";
                         selectedText = typed.Length > 0 ? typed : "Пропущен";
 
-                        List<string> acceptable = i < result.Answers.Count ? result.Answers[i].AcceptableAnswers : new List<string>();
+                        List<string> acceptable = result.Answers[i].AcceptableAnswers;
                         if (acceptable != null && acceptable.Count > 0)
                         {
                             for (int j = 0; j < acceptable.Count; j++)
@@ -76,7 +80,7 @@ namespace SkillChecker.ViewModels
                             selectedText = "Пропущен";
                         }
 
-                        List<int> indices = i < result.Answers.Count ? result.Answers[i].CorrectIndices : new List<int>();
+                        List<int> indices = result.Answers[i].CorrectIndices;
                         if (indices.Count > 0)
                         {
                             for (int j = 0; j < indices.Count; j++)
@@ -116,6 +120,12 @@ namespace SkillChecker.ViewModels
                 ResultCorrect = "Не удалось получить результат. " + ex.Message;
                 ResultItems = new List<ResultItem>();
                 AppState = AppState.Result;
+            }
+            finally
+            {
+                _clientService.Disconnect();
+                ConnectionNotice = "";
+                Busy = false;
             }
         }
     }

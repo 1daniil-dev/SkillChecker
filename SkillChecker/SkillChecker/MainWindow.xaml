@@ -7,6 +7,26 @@
         Background="{DynamicResource Canvas}">
 
     <DockPanel>
+        <DockPanel.Style>
+            <Style TargetType="DockPanel">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Busy}" Value="True">
+                        <Setter Property="IsEnabled" Value="False"/>
+                        <Setter Property="Cursor" Value="Wait"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </DockPanel.Style>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding ConnectionNotice}" Background="{DynamicResource Warm}"
+                   Foreground="{DynamicResource Gold}" Padding="16,7" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
         <DockPanel DockPanel.Dock="Top" Background="{DynamicResource Surface}">
             <DockPanel.Style>
                 <Style TargetType="DockPanel">

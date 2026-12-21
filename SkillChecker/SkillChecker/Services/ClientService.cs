@@ -1,227 +1,89 @@
-﻿using System.Globalization;
-using System.Net.Sockets;
+﻿using System.IO;
+using Cmd = SkillChecker.Common.Protocol.Commands;
 using SkillChecker.Common.Models;
 using SkillChecker.Common.Protocol;
 using SkillChecker.Models;
-using Cmd = SkillChecker.Common.Protocol.Commands;
 
 namespace SkillChecker.Services
 {
-    public class ClientService
+    public sealed class ClientService : IDisposable
     {
-        private string _serverIp;
-        private int _serverPort;
+        private ProtocolClient? _client;
+        public event Action<string>? StatusChanged;
+        public event Action? SettingsChanged;
 
-        public ClientService()
+        public async Task<List<TestListing>> ConnectAsync(string host, int port, Func<string, bool, bool> confirm)
         {
-            _serverIp = "127.0.0.1";
-            _serverPort = 9000;
-        }
-
-        public string ServerIp { get => _serverIp; set => _serverIp = value; }
-        public int ServerPort { get => _serverPort; set => _serverPort = value; }
-
-        public List<string> GetTestList()
-        {
-            string response = Send(ProtocolHelper.BuildMessage(Cmd.GetTests));
-            string[] parts = ProtocolHelper.ParseMessage(response);
-
-            if (parts.Length >= 2 && parts[0] == Cmd.TestsList)
+            Disconnect();
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "SkillChecker", "Teachers");
+            string path = Path.Combine(folder, host + "_" + port + ".sha256");
+            string? known = File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+            try
             {
-                List<string> tests = new List<string>();
-                for (int i = 1; i < parts.Length; i++)
-                {
-                    string name = parts[i].Trim();
-                    if (name.Length > 0)
-                    {
-                        tests.Add(name);
-                    }
-                }
+                return await OpenAsync(host, port, known ?? "");
+            }
+            catch (CertificateMismatchException ex)
+            {
+                Disconnect();
+                if (!confirm(SecureChannel.Display(ex.Fingerprint), known != null))
+                    throw new InvalidOperationException("Сертификат не подтверждён. Подключение отменено.");
+                var tests = await OpenAsync(host, port, ex.Fingerprint);
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(path, ex.Fingerprint);
                 return tests;
             }
-
-            return new List<string>();
         }
 
-        public TestQuestionsResult GetTestQuestions(string testName)
+        private Task<List<TestListing>> OpenAsync(string host, int port, string fingerprint)
         {
-            string response = Send(ProtocolHelper.BuildMessage(Cmd.GetTest, testName));
-            string[] parts = ProtocolHelper.ParseMessage(response);
-
-            TestQuestionsResult result = new TestQuestionsResult();
-
-            if (parts.Length >= 2 && parts[0] == Cmd.TestData)
+            var client = new ProtocolClient(host, port, fingerprint);
+            _client = client;
+            client.StatusChanged += status =>
             {
-                result.Questions = ProtocolHelper.DeserializeQuestions(parts[1]);
-                if (parts.Length >= 3 && int.TryParse(parts[2], out int timeMinutes))
-                {
-                    result.TimeMinutes = timeMinutes;
-                }
-                return result;
-            }
-
-            if (parts.Length >= 2 && parts[0] == Cmd.StartWait)
+                if (client == _client) StatusChanged?.Invoke(status);
+            };
+            client.SettingsChanged += () =>
             {
-                result.IsWaiting = true;
-                if (DateTime.TryParse(parts[1], out DateTime dt))
-                {
-                    result.WaitTime = dt;
-                }
-                if (parts.Length >= 3 && int.TryParse(parts[2], out int timeMinutes))
-                {
-                    result.TimeMinutes = timeMinutes;
-                }
-                return result;
-            }
-
-            throw new Exception("Не удалось получить тест");
+                if (client == _client) SettingsChanged?.Invoke();
+            };
+            return GetTestsAsync();
         }
 
-        public List<ScheduledTest> GetScheduledTests()
+        private ProtocolClient Client => _client ?? throw new InvalidOperationException("Подключитесь к преподавателю.");
+
+        public Task<List<TestListing>> GetTestsAsync()
         {
-            string response = Send(ProtocolHelper.BuildMessage(Cmd.GetTestSettings));
-            string[] parts = ProtocolHelper.ParseMessage(response);
-
-            List<ScheduledTest> list = new List<ScheduledTest>();
-
-            if (parts.Length >= 2 && parts[0] == Cmd.TestSettingsList)
-            {
-                for (int i = 1; i + 2 < parts.Length; i += 3)
-                {
-                    ScheduledTest st = new ScheduledTest();
-                    st.Name = parts[i];
-                    string startTimeStr = parts[i + 1];
-                    if (startTimeStr.Length > 0 && DateTime.TryParse(startTimeStr, out DateTime dt))
-                    {
-                        st.ScheduledTime = dt;
-                    }
-                    if (int.TryParse(parts[i + 2], out int timeMinutes))
-                    {
-                        st.TimeMinutes = timeMinutes;
-                    }
-                    list.Add(st);
-                }
-            }
-
-            return list;
+            return Client.RequestAsync<List<TestListing>>(Cmd.GetTests, true, Cmd.TestsList);
         }
 
-        public TestResult SubmitAnswers(string studentName, string group, string testName, List<List<int>> answers, List<string> textAnswers)
+        public async Task<TestQuestionsResult> GetTestQuestionsAsync(string name)
         {
-            string answersStr = "";
-            for (int i = 0; i < answers.Count; i++)
+            var content = await Client.RequestAsync<TestContent>(Cmd.GetTest, name, Cmd.TestData);
+            var result = new TestQuestionsResult
             {
-                if (i > 0) answersStr += ",";
-                string textAt = textAnswers != null && i < textAnswers.Count ? textAnswers[i] : "";
-                if (textAt != null && textAt.Length > 0)
-                {
-                    answersStr += ProtocolHelper.EncodeTextAnswer(textAt);
-                }
-                else if (answers[i].Count > 0)
-                {
-                    for (int j = 0; j < answers[i].Count; j++)
-                    {
-                        if (j > 0) answersStr += ";";
-                        answersStr += answers[i][j].ToString();
-                    }
-                }
-                else
-                {
-                    answersStr += "-1";
-                }
-            }
-
-            string response = Send(ProtocolHelper.BuildMessage(Cmd.SubmitAnswers, studentName, group, testName, answersStr));
-            string[] parts = ProtocolHelper.ParseMessage(response);
-
-            TestResult result = new TestResult();
-            if (parts.Length >= 5 && parts[0] == Cmd.Result)
+                TimeMinutes = content.TimeMinutes,
+                IsWaiting = content.WaitUntil.HasValue,
+                WaitTime = content.WaitUntil ?? DateTime.Now
+            };
+            foreach (var question in content.Questions)
             {
-                double score;
-                int correct, total;
-                if (double.TryParse(parts[1], CultureInfo.InvariantCulture, out score)) result.Score = score;
-                if (int.TryParse(parts[2], out correct)) result.CorrectAnswers = correct;
-                if (int.TryParse(parts[3], out total)) result.TotalQuestions = total;
-
-                string[] correctParts = parts[4].Split(',');
-                for (int i = 0; i < correctParts.Length; i++)
-                {
-                    StudentAnswer sa = new StudentAnswer();
-
-                    if (ProtocolHelper.IsEncodedTextAnswer(correctParts[i]))
-                    {
-                        sa.QuestionType = QuestionTypes.Text;
-                        sa.AcceptableAnswers = ProtocolHelper.DecodeAcceptableAnswers(correctParts[i]);
-                        sa.CorrectIndex = -1;
-                        sa.SelectedIndex = -1;
-                        if (textAnswers != null && i < textAnswers.Count)
-                        {
-                            sa.TextAnswer = textAnswers[i];
-                        }
-                        sa.IsCorrect = AnswerChecker.CheckTextAnswer(sa.TextAnswer, sa.AcceptableAnswers);
-                    }
-                    else
-                    {
-                        List<int> correctIndices = new List<int>();
-                        string[] subParts = correctParts[i].Split(';');
-                        for (int j = 0; j < subParts.Length; j++)
-                        {
-                            if (int.TryParse(subParts[j], out int idx))
-                            {
-                                correctIndices.Add(idx);
-                            }
-                        }
-
-                        if (correctIndices.Count > 1)
-                        {
-                            sa.QuestionType = QuestionTypes.Multiple;
-                        }
-                        sa.CorrectIndices = correctIndices;
-                        sa.CorrectIndex = correctIndices.Count > 0 ? correctIndices[0] : 0;
-
-                        if (i < answers.Count && answers[i].Count > 0)
-                        {
-                            sa.SelectedIndex = answers[i][0];
-                            sa.SelectedIndices = new List<int>(answers[i]);
-                            if (answers[i].Count > 1)
-                            {
-                                sa.QuestionType = QuestionTypes.Multiple;
-                            }
-                        }
-                        else
-                        {
-                            sa.SelectedIndex = -1;
-                        }
-
-                        sa.IsCorrect = AnswerChecker.CheckAnswer(
-                            sa.SelectedIndices.Count > 0 ? sa.SelectedIndices : new List<int>(),
-                            correctIndices,
-                            sa.QuestionType);
-                    }
-
-                    result.Answers.Add(sa);
-                }
-            }
-            else
-            {
-                throw new InvalidOperationException(parts.Length > 1 && parts[0] == Cmd.Error
-                    ? parts[1] : "Сервер не подтвердил приём ответов.");
+                result.Questions.Add(new Question { Type = question.Type, Text = question.Text, Options = question.Options });
             }
             return result;
         }
 
-        private string Send(string message)
+        public Task<Grade> SubmitAnswersAsync(Submission data)
         {
-            using (TcpClient client = new TcpClient())
-            {
-                client.Connect(_serverIp, _serverPort);
-
-                using (NetworkStream stream = client.GetStream())
-                {
-                    ProtocolFramer.WriteFrame(stream, message);
-                    return ProtocolFramer.ReadFrame(stream);
-                }
-            }
+            return Client.RequestAsync<Grade>(Cmd.SubmitAnswers, data, Cmd.Result);
         }
+
+        public void Disconnect()
+        {
+            _client?.Dispose();
+            _client = null;
+        }
+
+        public void Dispose() => Disconnect();
     }
 }
