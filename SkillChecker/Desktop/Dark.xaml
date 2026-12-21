@@ -1,20 +1,23 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="Canvas" Color="#0E101B"/>
-    <SolidColorBrush x:Key="Surface" Color="#1B1F30"/>
-    <SolidColorBrush x:Key="Ink" Color="#F6F7FF"/>
-    <SolidColorBrush x:Key="Muted" Color="#B7BED8"/>
-    <SolidColorBrush x:Key="Line" Color="#404864"/>
-    <SolidColorBrush x:Key="Soft" Color="#292F46"/>
-    <SolidColorBrush x:Key="Tint" Color="#352F62"/>
-    <SolidColorBrush x:Key="AccentText" Color="#BEB1FF"/>
-    <SolidColorBrush x:Key="Good" Color="#7BF2BC"/>
-    <SolidColorBrush x:Key="Success" Color="#163C34"/>
+    <SolidColorBrush x:Key="Canvas" Color="#111415"/>
+    <SolidColorBrush x:Key="Surface" Color="#191D1E"/>
+    <SolidColorBrush x:Key="Ink" Color="#F3F6F5"/>
+    <SolidColorBrush x:Key="Muted" Color="#A4B0B0"/>
+    <SolidColorBrush x:Key="Line" Color="#333B3B"/>
+    <SolidColorBrush x:Key="Soft" Color="#222728"/>
+    <SolidColorBrush x:Key="Tint" Color="#203B33"/>
+    <SolidColorBrush x:Key="AccentText" Color="#83E2C2"/>
+    <SolidColorBrush x:Key="Good" Color="#8BE5C6"/>
+    <SolidColorBrush x:Key="Success" Color="#1E332D"/>
     <SolidColorBrush x:Key="Bad" Color="#FF9AA9"/>
-    <SolidColorBrush x:Key="Failure" Color="#492332"/>
+    <SolidColorBrush x:Key="Failure" Color="#492C30"/>
     <SolidColorBrush x:Key="Gold" Color="#FFCF71"/>
     <SolidColorBrush x:Key="Warm" Color="#483821"/>
-    <SolidColorBrush x:Key="Sun" Color="#00FFFFFF"/>
-    <SolidColorBrush x:Key="Moon" Color="#7042FA"/>
-    <SolidColorBrush x:Key="SunInk" Color="#C5CCEA"/>
+    <SolidColorBrush x:Key="Action" Color="#83E2C2"/>
+    <SolidColorBrush x:Key="OnAction" Color="#10251F"/>
+    <SolidColorBrush x:Key="FieldLine" Color="#52605E"/>
+    <SolidColorBrush x:Key="Stripe" Color="#1D2223"/>
+    <SolidColorBrush x:Key="Sun" Color="#A4B0B0"/>
+    <SolidColorBrush x:Key="Moon" Color="#00FFFFFF"/>
 </ResourceDictionary>
