@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text;
 using SkillChecker.Common.Protocol;
 
@@ -185,6 +185,62 @@ namespace SkillChecker.Tests
             ms.Position = 0;
             string result = ProtocolFramer.ReadFrame(ms);
             Assert.Equal(maxPayload, result);
+        }
+
+        [Fact]
+        public async Task AsyncFrames_InteroperateWithExistingFormat()
+        {
+            using MemoryStream stream = new MemoryStream();
+            await ProtocolFramer.WriteFrameAsync(stream, "Вопрос №1");
+            ProtocolFramer.WriteFrame(stream, "");
+            await ProtocolFramer.WriteFrameAsync(stream, "Ответ");
+            stream.Position = 0;
+
+            Assert.Equal("Вопрос №1", ProtocolFramer.ReadFrame(stream));
+            Assert.Equal("", await ProtocolFramer.ReadFrameAsync(stream));
+            Assert.Equal("Ответ", await ProtocolFramer.ReadFrameAsync(stream));
+        }
+
+        [Theory]
+        [InlineData(2)]
+        [InlineData(5)]
+        public async Task ReadFrameAsync_TruncatedFrame_Throws(int bytes)
+        {
+            using MemoryStream stream = new MemoryStream();
+            ProtocolFramer.WriteFrame(stream, "OK");
+            stream.SetLength(bytes);
+            stream.Position = 0;
+            await Assert.ThrowsAsync<EndOfStreamException>(() => ProtocolFramer.ReadFrameAsync(stream));
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(ProtocolFramer.MaxFrameSize + 1)]
+        public async Task ReadFrameAsync_InvalidLength_Throws(int length)
+        {
+            byte[] header = new byte[ProtocolFramer.HeaderSize];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(header, length);
+            using MemoryStream stream = new MemoryStream(header);
+            await Assert.ThrowsAsync<ProtocolException>(() => ProtocolFramer.ReadFrameAsync(stream));
+        }
+
+        [Fact]
+        public async Task WriteFrameAsync_TooLarge_WritesNothing()
+        {
+            using MemoryStream stream = new MemoryStream();
+            string payload = new string('Я', ProtocolFramer.MaxFrameSize / 2 + 1);
+            await Assert.ThrowsAsync<ProtocolException>(() => ProtocolFramer.WriteFrameAsync(stream, payload));
+            Assert.Equal(0, stream.Length);
+        }
+
+        [Fact]
+        public async Task AsyncFrames_CancelledBeforeStart_DoNotTouchStream()
+        {
+            using MemoryStream stream = new MemoryStream();
+            CancellationToken cancelled = new CancellationToken(true);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ProtocolFramer.WriteFrameAsync(stream, "OK", cancelled));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ProtocolFramer.ReadFrameAsync(stream, cancelled));
+            Assert.Equal(0, stream.Length);
         }
     }
 }
