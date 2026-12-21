@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using SkillChecker.Teacher.Models;
@@ -87,6 +87,7 @@ namespace SkillChecker.Teacher.Views
                     selectedResults += Groups[i].Count;
                 }
             }
+            ExportButton.IsEnabled = selectedGroups > 0;
             CountText.Text = "Выбрано групп: " + selectedGroups + " · результатов: " + selectedResults;
         }
 
@@ -110,7 +111,6 @@ namespace SkillChecker.Teacher.Views
         {
             if (SelectedGroups.Count == 0)
             {
-                MessageBox.Show("Выберите хотя бы одну группу", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             DialogResult = true;

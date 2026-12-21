@@ -30,6 +30,7 @@ namespace SkillChecker.Teacher
             NavList.SelectedIndex = 0;
             UpdatePanels();
             UpdateDetailsVisibility();
+            SizeChanged += (_, _) => UpdateStatsVisibility();
         }
 
         private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -40,8 +41,19 @@ namespace SkillChecker.Teacher
             }
         }
 
+        private void CloseDetails(object sender, RoutedEventArgs e)
+        {
+            ResultsList.SelectedIndex = -1;
+        }
+
+        private void UpdateStatsVisibility()
+        {
+            ResultStats.Visibility = ActualHeight < 710 && _viewModel.SelectedResult != null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
         private void UpdateDetailsVisibility()
         {
+            UpdateStatsVisibility();
             bool hasSelection = _viewModel.SelectedResult != null;
             if (hasSelection)
             {
