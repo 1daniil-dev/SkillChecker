@@ -32,6 +32,7 @@ namespace SkillChecker.Teacher
             _viewModel.OpenPreviewRequested += OpenPreview;
             _viewModel.OpenExportRequested += OpenExport;
             _viewModel.PropertyChanged += ViewModel_PropertyChanged;
+            NavList.SizeChanged += (_, _) => NavList.Tag = NavList.ActualWidth < 565 ? "compact" : "";
             NavList.SelectedIndex = 0;
             UpdatePanels();
         }
@@ -117,6 +118,7 @@ namespace SkillChecker.Teacher
             HeaderBrand.Visibility = tag == "overview" ? Visibility.Collapsed : Visibility.Visible;
             AllResults.Visibility = OverviewPanel.Visibility;
             HeaderActions.Visibility = HeaderBrand.Visibility;
+            MonitorPanel.Visibility = tag == "monitor" ? Visibility.Visible : Visibility.Collapsed;
             TestsPanel.Visibility = tag == "tests" ? Visibility.Visible : Visibility.Collapsed;
             bool details = tag == "results" && _viewModel.SelectedResult != null;
             ResultsPanel.Visibility = tag == "results" && !details ? Visibility.Visible : Visibility.Collapsed;
