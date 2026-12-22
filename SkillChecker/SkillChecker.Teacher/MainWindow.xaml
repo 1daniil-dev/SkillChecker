@@ -551,7 +551,7 @@
                     <ComboBox Grid.Column="0" ItemsSource="{Binding Groups}" SelectedItem="{Binding Group}" Margin="0,0,10,0" AutomationProperties.Name="Группа"/>
                     <ComboBox Grid.Column="1" ItemsSource="{Binding Tests}" SelectedItem="{Binding Test}" Margin="0,0,10,0" AutomationProperties.Name="Тест"/>
                     <ComboBox Grid.Column="2" ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status}" Margin="0,0,10,0" AutomationProperties.Name="Статус"/>
-                    <Button Grid.Column="3" Content="Сбросить" Command="{Binding Reset}"/>
+                    <Button Grid.Column="3" Content="Сбросить фильтры" Command="{Binding Reset}"/>
                 </Grid>
                 <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0">
                     <DockPanel>
