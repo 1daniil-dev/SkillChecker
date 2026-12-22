@@ -123,6 +123,7 @@ namespace SkillChecker.ViewModels
             }
             finally
             {
+                _progressTimer.Stop();
                 _clientService.Disconnect();
                 ConnectionNotice = "";
                 Busy = false;

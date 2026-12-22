@@ -47,7 +47,17 @@ namespace SkillChecker.ViewModels
                     StatusMessage = "Введите шесть цифр кода занятия.";
                     return;
                 }
-                ApplyCatalog(await _clientService.ConnectAsync(host, port, code));
+                _session = Guid.NewGuid();
+                var progress = new StudentProgress(_session, StudentName, StudentGroup);
+                if (!progress.IsValid())
+                {
+                    StatusMessage = "Укажите ФИО до 256 символов и группу до 128 символов.";
+                    return;
+                }
+                var catalog = await _clientService.ConnectAsync(host, port, code);
+                await _clientService.RegisterAsync(progress);
+                ApplyCatalog(catalog);
+                _progressTimer.Start();
                 WithoutCode = false;
                 IsConnected = true;
             }
@@ -274,6 +284,7 @@ namespace SkillChecker.ViewModels
         private void ExecuteRestart(object? parameter)
         {
             if (Busy) return;
+            _progressTimer.Stop();
             _clientService.Disconnect();
             ConnectionNotice = "";
             _waitTimer.Stop();
