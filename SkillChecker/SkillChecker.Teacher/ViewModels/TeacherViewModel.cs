@@ -118,6 +118,8 @@ namespace SkillChecker.Teacher.ViewModels
         public event Action? OpenExportRequested;
         public event PropertyChangedEventHandler? PropertyChanged;
 
+        public MonitorViewModel Monitoring { get; } = new();
+
         public TeacherViewModel()
         {
             CopyAddressCommand = new RelayCommand(async _ => await CopyAsync(CopyTarget.Address, _ipList[0] + "\n" + ServerPort));
@@ -154,6 +156,7 @@ namespace SkillChecker.Teacher.ViewModels
             _scheduleTimer.Interval = TimeSpan.FromSeconds(1);
             _scheduleTimer.Tick += (sender, args) =>
             {
+                Monitoring.Update(_server.Monitor.Snapshot());
                 OnPropertyChanged(nameof(LessonLabel));
                 if (_nextStart <= DateTime.Now) LoadTests();
             };

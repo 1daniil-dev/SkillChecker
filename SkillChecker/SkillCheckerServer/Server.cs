@@ -12,6 +12,7 @@ namespace SkillCheckerServer
 {
     public partial class Server
     {
+        public LiveMonitor Monitor { get; } = new();
         public LessonAccess Lesson { get; } = new();
         private event Action? SettingsChanged;
         private readonly TcpListener _listener;
@@ -128,6 +129,8 @@ namespace SkillCheckerServer
 
         private async Task HandleClientAsync(TcpClient client, X509Certificate2 certificate, CancellationToken token)
         {
+            long connection = Monitor.NewConnection();
+            Guid session = Guid.Empty;
             var changes = Channel.CreateBounded<bool>(1);
             void Notify() => changes.Writer.TryWrite(true);
             try
@@ -166,7 +169,17 @@ namespace SkillCheckerServer
                     ProtocolMessage response;
                     try
                     {
-                        response = ProcessCommand(request);
+                        if (request.Type == ProtocolMessage.Ping && request.Payload.ValueKind == JsonValueKind.Object)
+                        {
+                            var progress = request.Body<StudentProgress>();
+                            if ((session != Guid.Empty && session != progress.SessionId) || !Monitor.Update(connection, progress))
+                            {
+                                await request.Error("Некорректные данные мониторинга.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                                return;
+                            }
+                            session = progress.SessionId;
+                        }
+                        response = ProcessCommand(request, connection, session);
                     }
                     catch (JsonException)
                     {
@@ -189,6 +202,7 @@ namespace SkillCheckerServer
             }
             finally
             {
+                if (session != Guid.Empty) Monitor.Disconnect(connection, session);
                 SettingsChanged -= Notify;
                 changes.Writer.TryComplete();
                 client.Dispose();

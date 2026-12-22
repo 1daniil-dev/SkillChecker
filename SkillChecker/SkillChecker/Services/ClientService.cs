@@ -56,6 +56,14 @@ namespace SkillChecker.Services
 
         private ProtocolClient Client => _client ?? throw new InvalidOperationException("Подключитесь к преподавателю.");
 
+        public void SetProgress(StudentProgress progress) => _client?.SetProgress(progress);
+
+        public Task RegisterAsync(StudentProgress progress)
+        {
+            Client.SetProgress(progress);
+            return Client.RequestAsync<bool>(ProtocolMessage.Ping, progress, ProtocolMessage.Ping);
+        }
+
         public Task<List<TestListing>> GetTestsAsync()
         {
             return Client.RequestAsync<List<TestListing>>(Cmd.GetTests, true, Cmd.TestsList);

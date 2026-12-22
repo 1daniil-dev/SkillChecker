@@ -5,13 +5,13 @@ namespace SkillCheckerServer
 {
     public partial class Server
     {
-        private ProtocolMessage ProcessCommand(ProtocolMessage request)
+        private ProtocolMessage ProcessCommand(ProtocolMessage request, long connection, Guid session)
         {
             if (request.Type == ProtocolMessage.Hello || request.Type == ProtocolMessage.Ping)
                 return request.Reply(request.Type, true);
 
             if (request.Type == Commands.SubmitAnswers)
-                return Submit(request, request.Body<Submission>());
+                return Submit(request, request.Body<Submission>(), connection, session);
 
             lock (_stateLock)
             {
@@ -50,13 +50,14 @@ namespace SkillCheckerServer
             }
         }
 
-        private ProtocolMessage Submit(ProtocolMessage request, Submission data)
+        private ProtocolMessage Submit(ProtocolMessage request, Submission data, long connection, Guid session)
         {
             if (string.IsNullOrWhiteSpace(data.StudentName) || string.IsNullOrWhiteSpace(data.Group) ||
                 string.IsNullOrWhiteSpace(data.TestName) || data.Answers == null || data.TextAnswers == null)
                 return request.Error("Не заполнены данные работы.");
 
             TestResult result;
+            int answered = 0;
             var graded = new List<GradedAnswer>();
             lock (_stateLock)
             {
@@ -83,6 +84,8 @@ namespace SkillCheckerServer
                 for (int i = 0; i < questions.Count; i++)
                 {
                     var q = questions[i];
+                    if (q.Type == QuestionTypes.Text ? !string.IsNullOrWhiteSpace(data.TextAnswers[i]) : data.Answers[i].Count > 0)
+                        answered++;
                     var indices = new List<int>();
                     if (q.Type == QuestionTypes.Multiple) indices.AddRange(q.CorrectAnswerIndices);
                     else if (q.Type != QuestionTypes.Text) indices.Add(q.CorrectAnswerIndex);
@@ -92,6 +95,7 @@ namespace SkillCheckerServer
 
             string file = SaveResultToFile(result);
             SaveResultToDb(result, file);
+            if (session != Guid.Empty) Monitor.Complete(connection, session, data.TestName, answered, graded.Count);
             ResultSubmitted?.Invoke(result, file);
             return request.Reply(Commands.Result, new Grade(result.Score, result.CorrectAnswers, graded));
         }

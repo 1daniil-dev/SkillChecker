@@ -19,6 +19,7 @@
         </Style>
 
         <Style x:Key="NavItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="12,11"/>
             <Setter Property="FontSize" Value="16"/>
             <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="Margin" Value="2,3"/>
@@ -26,7 +27,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="9" Padding="12,11">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -39,6 +40,12 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, ElementName=NavList}" Value="compact">
+                    <Setter Property="Padding" Value="7,11"/>
+                    <Setter Property="FontSize" Value="14"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style TargetType="GridViewColumnHeader">
             <Setter Property="Background" Value="{DynamicResource Soft}"/>
@@ -249,22 +256,40 @@
                 <ListBox x:Name="NavList" Background="Transparent" BorderThickness="0" VerticalAlignment="Center"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
                          ItemContainerStyle="{StaticResource NavItemStyle}" SelectionChanged="NavList_SelectionChanged">
+                    <ListBox.Resources>
+                        <Style x:Key="NavIcon" TargetType="TextBlock">
+                            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Margin" Value="0,0,10,0"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, ElementName=NavList}" Value="compact">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListBox.Resources>
                     <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
                     <ListBoxItem Tag="overview" AutomationProperties.Name="Обзор">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE80F;" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE80F;"/>
                             <TextBlock Text="Обзор"/>
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem x:Name="TestsTab" Tag="tests" AutomationProperties.Name="Тесты">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8A5;" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE8A5;"/>
                             <TextBlock Text="Тесты"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem x:Name="MonitorTab" Tag="monitor" AutomationProperties.Name="Мониторинг">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F4;"/>
+                            <TextBlock Text="Мониторинг"/>
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem x:Name="ResultsTab" Tag="results" AutomationProperties.Name="Результаты">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D2;" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D2;"/>
                             <TextBlock Text="Результаты"/>
                         </StackPanel>
                     </ListBoxItem>
@@ -483,6 +508,137 @@
                     </DockPanel>
                 </Border>
             </DockPanel>
+            <Grid x:Name="MonitorPanel" Visibility="Collapsed" DataContext="{Binding Monitoring}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/><RowDefinition/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="0,0,0,14">
+                    <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource Muted}"
+                               Text="Обновляется автоматически"/>
+                    <TextBlock Text="Мониторинг" Style="{StaticResource SectionTitle}"/>
+                </DockPanel>
+                <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,16">
+                    <Border Style="{StaticResource Card}" Padding="16,11" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock Text="Подключены" FontSize="13" Foreground="{DynamicResource Muted}"/>
+                            <TextBlock Text="{Binding Online}" Margin="0,4,0,0" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="16,11" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock Text="Проходят тест" FontSize="13" Foreground="{DynamicResource Muted}"/>
+                            <TextBlock Text="{Binding Active}" Margin="0,4,0,0" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="16,11" Margin="0,0,10,0">
+                        <StackPanel>
+                            <TextBlock Text="Завершили" FontSize="13" Foreground="{DynamicResource Muted}"/>
+                            <TextBlock Text="{Binding Finished}" Margin="0,4,0,0" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Good}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Padding="16,11">
+                        <StackPanel>
+                            <TextBlock Text="Нет связи" FontSize="13" Foreground="{DynamicResource Muted}"/>
+                            <TextBlock Text="{Binding Offline}" Margin="0,4,0,0" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource Bad}"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+                <Grid Grid.Row="2" Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/><ColumnDefinition Width="1.6*"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ComboBox Grid.Column="0" ItemsSource="{Binding Groups}" SelectedItem="{Binding Group}" Margin="0,0,10,0" AutomationProperties.Name="Группа"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Tests}" SelectedItem="{Binding Test}" Margin="0,0,10,0" AutomationProperties.Name="Тест"/>
+                    <ComboBox Grid.Column="2" ItemsSource="{Binding Statuses}" SelectedItem="{Binding Status}" Margin="0,0,10,0" AutomationProperties.Name="Статус"/>
+                    <Button Grid.Column="3" Content="Сбросить фильтры" Command="{Binding Reset}"/>
+                </Grid>
+                <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,0,33,0">
+                            <Grid Height="42" TextElement.FontSize="13" TextElement.Foreground="{DynamicResource Muted}">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="1.65*"/><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="0.85*"/><ColumnDefinition Width="1.18*"/></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Учащийся" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="Группа" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="Тест" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="3" Text="Прогресс" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="4" Text="Осталось" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="5" Text="Статус" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <Grid>
+                            <ListView x:Name="MonitorList" ItemsSource="{Binding Rows}" Background="Transparent" BorderThickness="0"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
+                                      ItemContainerStyle="{StaticResource ResultRowStyle}" AlternationCount="2">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Height="56" TextElement.FontSize="14" TextElement.Foreground="{DynamicResource Ink}">
+                                            <Grid.Resources>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                                    <Setter Property="Margin" Value="0,0,10,0"/>
+                                                    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                    <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                                </Style>
+                                            </Grid.Resources>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="1.6*"/><ColumnDefinition Width="0.9*"/><ColumnDefinition Width="1.65*"/><ColumnDefinition Width="1.3*"/><ColumnDefinition Width="0.85*"/><ColumnDefinition Width="1.18*"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Progress.StudentName}" FontWeight="SemiBold"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Progress.Group}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Test}"/>
+                                            <StackPanel Grid.Column="3" Margin="0,0,20,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Fraction}" FontWeight="SemiBold"/>
+                                                <ProgressBar Height="4" Margin="0,5,0,0" Maximum="1" Value="{Binding Ratio, Mode=OneWay}">
+                                                    <ProgressBar.Style>
+                                                        <Style TargetType="ProgressBar">
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate TargetType="ProgressBar">
+                                                                        <Grid x:Name="PART_Track">
+                                                                            <Border CornerRadius="2" Background="{DynamicResource Line}"/>
+                                                                            <Border x:Name="PART_Indicator" CornerRadius="2" Background="{DynamicResource AccentText}" HorizontalAlignment="Left"/>
+                                                                        </Grid>
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Progress.Total}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ProgressBar.Style>
+                                                </ProgressBar>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="4" Text="{Binding Time}"/>
+                                            <TextBlock Grid.Column="5" Text="{Binding Status}" Margin="0" FontWeight="SemiBold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Нет связи"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Ожидает"><Setter Property="Foreground" Value="{DynamicResource Gold}"/></DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Проходит"><Setter Property="Foreground" Value="{DynamicResource AccentText}"/></DataTrigger>
+                                                            <DataTrigger Binding="{Binding Status}" Value="Завершил"><Setter Property="Foreground" Value="{DynamicResource Good}"/></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <TextBlock Text="{Binding EmptyText}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Rows.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
             <Grid x:Name="ResultsPanel" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

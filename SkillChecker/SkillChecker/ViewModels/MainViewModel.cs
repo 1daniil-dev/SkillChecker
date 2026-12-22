@@ -87,6 +87,7 @@ namespace SkillChecker.ViewModels
         public MainViewModel()
         {
             _clientService = new ClientService();
+            _progressTimer.Tick += (_, _) => UpdateProgress();
             var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             _clientService.StatusChanged += message => dispatcher.InvokeAsync(() =>
             {
@@ -229,6 +230,7 @@ namespace SkillChecker.ViewModels
         {
             _testTimer.Stop();
             _waitTimer.Stop();
+            _progressTimer.Stop();
             _search?.Cancel();
             _clientService.Dispose();
         }
