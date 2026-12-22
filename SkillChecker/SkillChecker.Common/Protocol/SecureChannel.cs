@@ -42,7 +42,7 @@ namespace SkillChecker.Common.Protocol
             {
                 var flags = X509KeyStorageFlags.UserKeySet;
                 if (persist) flags |= X509KeyStorageFlags.PersistKeySet;
-                return new X509Certificate2(pfx, (string?)null, flags);
+                return X509CertificateLoader.LoadPkcs12(pfx, null, flags);
             }
             finally
             {
