@@ -16,6 +16,9 @@ namespace SkillChecker.Common.Protocol
         private SslStream? _stream;
         private ChannelReader<ProtocolMessage>? _responses;
         private bool _monitoring;
+        private volatile StudentProgress? _progress;
+
+        public void SetProgress(StudentProgress progress) => _progress = progress;
         private string _status = "";
 
         public event Action<string>? StatusChanged;
@@ -59,6 +62,8 @@ namespace SkillChecker.Common.Protocol
                     _ = ReceiveAsync(_stream, responses.Writer);
                     if (_code == null)
                         await ExchangeAsync<bool>(ProtocolMessage.Hello, true, ProtocolMessage.Hello, timeout.Token).ConfigureAwait(false);
+                    if (type != ProtocolMessage.Ping && _progress is StudentProgress current)
+                        await ExchangeAsync<bool>(ProtocolMessage.Ping, current, ProtocolMessage.Ping, timeout.Token).ConfigureAwait(false);
                     if (!_monitoring)
                     {
                         _monitoring = true;
@@ -138,8 +143,8 @@ namespace SkillChecker.Common.Protocol
             {
                 try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(5), _stop.Token).ConfigureAwait(false);
-                    await RequestAsync<bool>(ProtocolMessage.Ping, true, ProtocolMessage.Ping).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromSeconds(2), _stop.Token).ConfigureAwait(false);
+                    await RequestAsync<bool>(ProtocolMessage.Ping, (object?)_progress ?? true, ProtocolMessage.Ping).ConfigureAwait(false);
                 }
                 catch (Exception) when (_stop.IsCancellationRequested)
                 {

@@ -69,12 +69,59 @@ namespace SkillChecker.Tests
         }
 
         [Fact]
+        public async Task ProgressTracksChangesAndReconnectionWithoutDuplicateRows()
+        {
+            var progress = new StudentProgress(Guid.NewGuid(), "Анна", "ИС-31");
+            using var first = Connect();
+            using var second = Connect();
+            async Task Report(ProtocolClient client, StudentProgress state)
+            {
+                Assert.True(await client.RequestAsync<bool>(ProtocolMessage.Ping, state, ProtocolMessage.Ping));
+            }
+            await Report(first, progress);
+            Assert.True(Assert.Single(_server.Monitor.Snapshot()).Connected);
+            progress = progress with { Stage = StudentStage.Testing, TestName = TestName, Total = 3, Answered = 2, SecondsLeft = 120 };
+            await Report(first, progress);
+            Assert.Equal(2, Assert.Single(_server.Monitor.Snapshot()).Progress.Answered);
+            await Report(second, progress with { Answered = 1 });
+            first.Dispose();
+            await Task.Delay(100);
+            var active = Assert.Single(_server.Monitor.Snapshot());
+            Assert.True(active.Connected);
+            Assert.Equal(1, active.Progress.Answered);
+            second.Dispose();
+            for (int i = 0; i < 100 && _server.Monitor.Snapshot()[0].Connected; i++) await Task.Delay(20);
+            Assert.False(Assert.Single(_server.Monitor.Snapshot()).Connected);
+            using var restored = Connect();
+            restored.SetProgress(progress);
+            await restored.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList);
+            Assert.True(Assert.Single(_server.Monitor.Snapshot()).Connected);
+            var work = new Submission("Анна", "ИС-31", TestName, new() { new() { 1 }, new(), new() }, new() { "", "", " " });
+            await restored.RequestAsync<Grade>(Commands.SubmitAnswers, work, Commands.Result);
+            var done = Assert.Single(_server.Monitor.Snapshot());
+            Assert.True(done.Completed);
+            Assert.Equal(1, done.Progress.Answered);
+            Assert.Null(done.Progress.SecondsLeft);
+        }
+
+        [Fact]
+        public async Task InvalidProgressDoesNotCreateRows()
+        {
+            using var client = Connect();
+            var invalid = new StudentProgress(Guid.NewGuid(), "Анна", "ИС-31", StudentStage.Testing, TestName, 4, 3);
+            await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<bool>(ProtocolMessage.Ping, invalid, ProtocolMessage.Ping));
+            Assert.Empty(_server.Monitor.Snapshot());
+        }
+
+        [Fact]
         public async Task ThirtyClients_FetchAndSubmitConcurrently()
         {
             var clients = new List<ProtocolClient>();
             try
             {
                 for (int i = 0; i < 30; i++) clients.Add(Connect());
+                foreach (var client in clients)
+                    client.SetProgress(new StudentProgress(Guid.NewGuid(), "Анна | Петрова", "ИС-31"));
                 var requests = clients.Select(c => c.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData));
                 foreach (var test in await Task.WhenAll(requests))
                 {
@@ -83,6 +130,7 @@ namespace SkillChecker.Tests
                     Assert.DoesNotContain(Text, JsonSerializer.Serialize(test));
                 }
 
+                Assert.Equal(30, _server.Monitor.Snapshot().Count(row => row.Connected));
                 var data = new Submission("Анна | Петрова", "ИС-31", TestName,
                     new List<List<int>> { new List<int> { 1 }, new List<int> { 0, 2 }, new List<int>() },
                     new List<string> { "", "", Text });
@@ -92,6 +140,7 @@ namespace SkillChecker.Tests
                     Assert.Equal(100, result.Score);
                     Assert.Equal(new[] { 0, 2 }, result.Answers[1].CorrectIndices);
                 }
+                Assert.Equal(30, _server.Monitor.Snapshot().Count(row => row.Completed && row.Progress.Answered == 3));
                 Assert.Equal(30, Directory.GetFiles(_server.ResultsFolderPath, "*.json").Length);
                 using var db = new AppDbContext(_server.DbPath);
                 Assert.Equal(30, db.Results.Count(row => row.StudentName == data.StudentName && row.Score == 100));
