@@ -87,7 +87,11 @@ namespace SkillChecker.ViewModels
         public MainViewModel()
         {
             _clientService = new ClientService();
-            _progressTimer.Tick += (_, _) => UpdateProgress();
+            _progressTimer.Tick += (_, _) =>
+            {
+                UpdateProgress();
+                if (_run != null || AppState == AppState.Auth) SyncRoom();
+            };
             var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             _clientService.StatusChanged += message => dispatcher.InvokeAsync(() =>
             {

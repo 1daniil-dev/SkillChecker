@@ -69,9 +69,15 @@ namespace SkillChecker.Services
             return Client.RequestAsync<List<TestListing>>(Cmd.GetTests, true, Cmd.TestsList);
         }
 
-        public async Task<TestQuestionsResult> GetTestQuestionsAsync(string name)
+        public Task<SessionReply> SessionAsync(Guid id) =>
+            Client.RequestAsync<SessionReply>(RunState.Command, id, RunState.Command);
+
+        public Task LeaveAsync(Guid id) =>
+            Client.RequestAsync<bool>(RunState.Leave, id, RunState.Leave);
+
+        public async Task<TestQuestionsResult> GetTestQuestionsAsync(string name, Guid? runId = null)
         {
-            var content = await Client.RequestAsync<TestContent>(Cmd.GetTest, name, Cmd.TestData);
+            var content = await Client.RequestAsync<TestContent>(Cmd.GetTest, runId.HasValue ? new SessionTest(runId.Value, name) : name, Cmd.TestData);
             var result = new TestQuestionsResult
             {
                 TimeMinutes = content.TimeMinutes,

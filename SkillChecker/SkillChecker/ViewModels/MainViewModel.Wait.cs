@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Threading;
 using SkillChecker.Common.Models;
 using SkillChecker.Models;
@@ -17,6 +17,7 @@ namespace SkillChecker.ViewModels
                 WaitTimeText += " (лимит: " + timeMinutes + " мин)";
             }
             UpdateWaitCountdown(scheduledTime);
+            UpdateWaitCard();
             _waitTimer.Start();
             AppState = AppState.Wait;
         }

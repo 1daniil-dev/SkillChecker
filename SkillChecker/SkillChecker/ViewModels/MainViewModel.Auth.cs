@@ -136,6 +136,7 @@ namespace SkillChecker.ViewModels
 
         private void RefreshSchedule()
         {
+            if (_run != null) { SyncRoom(); return; }
             if (IsConnected && !Busy && (AppState == AppState.Auth || AppState == AppState.Wait))
                 ExecuteRefresh(null);
         }
@@ -281,9 +282,19 @@ namespace SkillChecker.ViewModels
             }
         }
 
-        private void ExecuteRestart(object? parameter)
+        private async void ExecuteRestart(object? parameter)
         {
             if (Busy) return;
+            if (AppState == AppState.Wait && _run != null)
+            {
+                Busy = true;
+                try { await _clientService.LeaveAsync(_run.Id); }
+                catch (Exception) { }
+                finally { Busy = false; }
+            }
+            _awaitReview = false;
+            _session = Guid.Empty;
+            _run = null;
             _progressTimer.Stop();
             _clientService.Disconnect();
             ConnectionNotice = "";

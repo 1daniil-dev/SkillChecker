@@ -13,7 +13,7 @@ namespace SkillChecker.ViewModels
             Busy = true;
             try
             {
-                TestQuestionsResult testResult = await _clientService.GetTestQuestionsAsync(testName);
+                TestQuestionsResult testResult = await _clientService.GetTestQuestionsAsync(testName, _run?.Id);
 
                 if (testResult.IsWaiting)
                 {
@@ -44,7 +44,8 @@ namespace SkillChecker.ViewModels
                 _testTimeMinutes = testResult.TimeMinutes;
                 if (_testTimeMinutes > 0)
                 {
-                    _testEndTime = DateTime.Now.AddMinutes(_testTimeMinutes);
+                    _testEndTime = _run?.SecondsLeft is int seconds
+                        ? DateTime.Now.AddSeconds(seconds) : DateTime.Now.AddMinutes(_testTimeMinutes);
                     TimerVisibility = Visibility.Visible;
                     UpdateTestTimer();
                     _testTimer.Start();
@@ -315,6 +316,11 @@ namespace SkillChecker.ViewModels
 
             if (result == MessageBoxResult.Yes && AppState != AppState.Result)
             {
+                if (_run != null)
+                {
+                    ExecuteRestart(null);
+                    return;
+                }
                 _testTimer.Stop();
                 _selectedAnswers = new List<List<int>>();
                 _textAnswers = new List<string>();
