@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SkillChecker\SkillChecker.csproj" />
     <ProjectReference Include="..\SkillChecker.Teacher\SkillChecker.Teacher.csproj" />
   </ItemGroup>
 
