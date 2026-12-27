@@ -17,6 +17,9 @@ namespace SkillChecker.Data
         private string _answersJson;
         private string _sourceFile;
 
+        public Guid? RunId { get; set; }
+        public Guid? ParticipantId { get; set; }
+
         [Key]
         public int Id { get => _id; set => _id = value; }
         public string StudentName { get => _studentName; set => _studentName = value; }
@@ -46,6 +49,8 @@ namespace SkillChecker.Data
         public static ResultEntity FromResult(TestResult result, string sourceFile)
         {
             ResultEntity entity = new ResultEntity();
+            entity.RunId = result.RunId;
+            entity.ParticipantId = result.ParticipantId;
             entity.StudentName = result.StudentName;
             entity.Group = result.Group;
             entity.TestName = result.TestName;
