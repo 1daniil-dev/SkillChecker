@@ -10,7 +10,7 @@ using SkillCheckerServer;
 
 namespace SkillChecker.Tests
 {
-    public sealed class NetworkTests : IDisposable
+    public sealed partial class NetworkTests : IDisposable
     {
         private readonly string _folder = Directory.CreateTempSubdirectory("SkillChecker-").FullName;
         private readonly X509Certificate2 _certificate = SecureChannel.CreateCertificate();
@@ -35,6 +35,18 @@ namespace SkillChecker.Tests
         }
 
         private ProtocolClient Connect() => new ProtocolClient("127.0.0.1", _server.Port, _server.CertificateFingerprint, _server.Lesson.Code);
+
+        private static async Task RegisterAsync(ProtocolClient client, StudentProgress student)
+        {
+            client.SetProgress(student);
+            Assert.True(await client.RequestAsync<bool>(ProtocolMessage.Ping, student, ProtocolMessage.Ping));
+        }
+
+        private static Task<SessionReply> SessionAsync(ProtocolClient client, Guid id = default) =>
+            client.RequestAsync<SessionReply>(RunState.Command, id, RunState.Command);
+
+        private static Task<TestContent> QuestionsAsync(ProtocolClient client, Guid id) =>
+            client.RequestAsync<TestContent>(Commands.GetTest, new SessionTest(id, TestName), Commands.TestData);
 
         [Fact]
         public async Task ClosingIndependentAccessAllowsOnlyPreviouslyStartedWork()
