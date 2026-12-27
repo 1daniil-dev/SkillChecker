@@ -2,9 +2,11 @@
 {
     public class TestInfo
     {
+        public string ChoiceLabel => Name + " · " + QuestionCountText;
+        public override string ToString() => ChoiceLabel;
         public string Name { get; set; } = "";
         public int QuestionCount { get; set; }
-        public string StatusText { get; set; } = "Доступен";
+        public string StatusText { get; set; } = "Готов";
         public string DetailsText { get; set; } = "";
         public int StatusLevel { get; set; }
 
