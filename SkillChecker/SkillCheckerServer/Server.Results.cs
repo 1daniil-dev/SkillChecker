@@ -23,6 +23,8 @@ namespace SkillCheckerServer
                 answer.QuestionText = questions[i].Text;
                 answer.CorrectIndex = questions[i].CorrectAnswerIndex;
                 answer.QuestionType = questions[i].Type;
+                answer.Options = questions[i].Options;
+                answer.CorrectIndices = questions[i].CorrectAnswerIndices;
 
                 if (questions[i].Type == QuestionTypes.Text)
                 {

@@ -37,6 +37,116 @@ namespace SkillChecker.Tests
         private ProtocolClient Connect() => new ProtocolClient("127.0.0.1", _server.Port, _server.CertificateFingerprint, _server.Lesson.Code);
 
         [Fact]
+        public async Task ClosingIndependentAccessAllowsOnlyPreviouslyStartedWork()
+        {
+            _server.OpenAccess(new[] { TestName });
+            using var client = Connect();
+            var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
+            await client.RequestAsync<bool>(ProtocolMessage.Ping, student, ProtocolMessage.Ping);
+            var catalog = await client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList);
+            Assert.Single(catalog);
+            await client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
+            _server.OpenAccess(Array.Empty<string>());
+            await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData));
+            var data = new Submission(student.StudentName, student.Group, TestName,
+                new List<List<int>> { new() { 1 }, new() { 0, 2 }, new() }, new List<string> { "", "", Text });
+            var grade = await client.RequestAsync<Grade>(Commands.SubmitAnswers, data, Commands.Result);
+            Assert.Equal(100, grade.Score);
+            await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<Grade>(Commands.SubmitAnswers, data, Commands.Result));
+        }
+
+        [Fact]
+        public async Task RoomRequiresOnlineStudentAndKeepsRosterWithoutGrades()
+        {
+            _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
+            Assert.Throws<InvalidOperationException>(() => _server.UpdateRoom((run, now) => run.Start(now)));
+            using var client = Connect();
+            var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
+            await client.RequestAsync<bool>(ProtocolMessage.Ping, student, ProtocolMessage.Ping);
+            var room = await client.RequestAsync<SessionReply>(RunState.Command, Guid.Empty, RunState.Command);
+            _server.UpdateRoom((run, now) => run.Start(now));
+            _server.UpdateRoom((run, now) => run.Finish(now));
+            Assert.True(_server.GetRoom()!.State.StoppedEarly);
+            using var db = new AppDbContext(_server.DbPath);
+            var saved = db.Runs.Single();
+            Assert.Equal(room.State!.Id, saved.Id);
+            Assert.Equal(student.SessionId, Assert.Single(saved.ReadDetails().Participants).Id);
+            Assert.Empty(db.Results);
+        }
+
+        [Fact]
+        public async Task StudentCanLeaveWaitingRoom()
+        {
+            _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
+            using var client = Connect();
+            var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
+            await client.RequestAsync<bool>(ProtocolMessage.Ping, student, ProtocolMessage.Ping);
+            var room = await client.RequestAsync<SessionReply>(RunState.Command, Guid.Empty, RunState.Command);
+            Assert.Single(_server.GetRoom()!.Members);
+            await client.RequestAsync<bool>(RunState.Leave, room.State!.Id, RunState.Leave);
+            Assert.Empty(_server.GetRoom()!.Members);
+            await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<SessionReply>(RunState.Command, room.State.Id, RunState.Command));
+        }
+
+        [Fact]
+        public async Task ThirtyStudentsWaitStartSubmitAndReviewTogether()
+        {
+            _server.CreateRoom(new RunOptions(TestName, "ИС", 30));
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var review = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            int waiting = 0, finished = 0;
+            RoomSnapshot? report = null;
+
+            async Task TakeTest(int number)
+            {
+                using var client = Connect();
+                var student = new StudentProgress(Guid.NewGuid(), "Ученик " + number, "ИС");
+                client.SetProgress(student);
+                await client.RequestAsync<bool>(ProtocolMessage.Ping, student, ProtocolMessage.Ping);
+                Task<SessionReply> State() => client.RequestAsync<SessionReply>(RunState.Command, true, RunState.Command);
+                var room = (await State()).State!;
+                Assert.Equal(RunStage.Waiting, room.Stage);
+                var test = new SessionTest(room.Id, TestName);
+                await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<TestContent>(Commands.GetTest, test, Commands.TestData));
+                if (Interlocked.Increment(ref waiting) == 30)
+                {
+                    _server.UpdateRoom((run, now) => run.Start(now));
+                    ready.SetResult();
+                }
+                await ready.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                var content = await client.RequestAsync<TestContent>(Commands.GetTest, test, Commands.TestData);
+                Assert.Equal(3, content.Questions.Count);
+                var data = new Submission(student.StudentName, student.Group, TestName,
+                    new List<List<int>> { new() { 1 }, new() { 0, 2 }, new() }, new List<string> { "", "", Text }, room.Id);
+                var result = await client.RequestAsync<Grade>(Commands.SubmitAnswers, data, Commands.Result);
+                Assert.Empty(result.Answers);
+                Assert.Equal(100, result.Score);
+                if (Interlocked.Increment(ref finished) == 30)
+                {
+                    _server.UpdateRoom((run, now) => run.Finish(now));
+                    report = _server.GetRoom();
+                    _server.CloseRoom();
+                    _server.CreateRoom(new RunOptions(TestName, "ИС", 10));
+                    review.SetResult();
+                }
+                await review.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                Assert.Equal(3, (await State()).Review!.Answers.Count);
+                await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<Grade>(Commands.SubmitAnswers, data, Commands.Result));
+            }
+
+            await Task.WhenAll(Enumerable.Range(1, 30).Select(TakeTest));
+            var snapshot = report!;
+            Assert.Empty(_server.GetRoom()!.Members);
+            Assert.Equal(30, snapshot.Members.Count);
+            using var db = new AppDbContext(_server.DbPath);
+            Assert.Equal(30, db.Results.Count(x => x.RunId == snapshot.State.Id));
+            var roster = db.Runs.Single(r => r.Id == snapshot.State.Id).ReadDetails();
+            Assert.Equal(30, roster.Participants.Count);
+            var ids = db.Results.Select(row => row.ParticipantId).ToList();
+            Assert.All(roster.Participants, p => Assert.Contains(p.Id, ids));
+        }
+
+        [Fact]
         public async Task LessonRequiresValidCodeAndBlocksDowngrade()
         {
             string code = _server.Lesson.Code!;

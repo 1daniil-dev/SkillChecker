@@ -99,6 +99,9 @@ namespace SkillCheckerServer
                     _deadlines[id] = _deadlines[id]?.AddMinutes(minutes);
         }
 
+        public bool StoppedEarly => _finished.HasValue && _finished.Value < EndTime();
+        public bool WasRemoved(Guid id) => _removed.Contains(id);
+
         public void Finish(DateTimeOffset now)
         {
             if (Stage != RunStage.Running) throw new InvalidOperationException("Тестирование не идёт.");

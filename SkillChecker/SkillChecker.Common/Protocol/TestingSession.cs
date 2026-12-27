@@ -9,7 +9,7 @@
         bool AllowLate = true, bool Individual = false, bool ImmediateReview = false);
 
     public sealed record RunState(Guid Id, RunStage Stage, string Test, string Group, int Minutes,
-        int Questions, DateTimeOffset? StartAt, int? SecondsLeft, bool CanReview)
+        int Questions, DateTimeOffset? StartAt, int? SecondsLeft, bool CanReview, DateTimeOffset ServerTime, bool StoppedEarly)
     {
         public const string Leave = "LEAVE_SESSION";
         public const string Command = "TESTING_SESSION";
