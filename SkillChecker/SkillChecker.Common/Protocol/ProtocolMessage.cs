@@ -64,7 +64,7 @@ namespace SkillChecker.Common.Protocol
 
     public sealed record TestListing(string Name, DateTime? StartTime, int TimeMinutes);
     public sealed record TestContent(List<QuestionView> Questions, DateTime? WaitUntil, int TimeMinutes);
-    public sealed record Submission(string StudentName, string Group, string TestName, List<List<int>> Answers, List<string> TextAnswers);
+    public sealed record Submission(string StudentName, string Group, string TestName, List<List<int>> Answers, List<string> TextAnswers, Guid? RunId = null);
     public sealed record GradedAnswer(bool IsCorrect, List<int> CorrectIndices, List<string> AcceptableAnswers);
     public sealed record Grade(double Score, int CorrectAnswers, List<GradedAnswer> Answers);
 }

@@ -4,7 +4,7 @@
     {
         public string QuestionText { get; set; } = "";
         public int SelectedIndex { get; set; } = -1;
-        [System.Text.Json.Serialization.JsonIgnore]
+        public List<string>? Options { get; set; }
         public List<int> CorrectIndices { get; set; } = new List<int>();
         public int CorrectIndex { get; set; }
         public bool IsCorrect { get; set; }
@@ -16,6 +16,8 @@
 
     public class TestResult
     {
+        public Guid? RunId { get; set; }
+        public Guid? ParticipantId { get; set; }
         public string StudentName { get; set; } = "";
         public string Group { get; set; } = "";
         public string TestName { get; set; } = "";

@@ -6,6 +6,7 @@ namespace SkillChecker.Data
     {
         private string _dbPath;
 
+        public DbSet<RunEntity> Runs { get; set; } = null!;
         public DbSet<ResultEntity> Results { get; set; } = null!;
 
         public AppDbContext(string dbPath)

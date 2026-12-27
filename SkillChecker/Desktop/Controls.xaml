@@ -323,4 +323,33 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <DataTemplate x:Key="WaitingCard">
+        <Border Style="{StaticResource Card}" Padding="47,34" MaxWidth="670" TextElement.Foreground="{DynamicResource Ink}">
+            <StackPanel>
+                <TextBlock Text="{Binding WaitTestName}" TextWrapping="Wrap" TextAlignment="Center" FontSize="32" FontWeight="SemiBold"/>
+                <TextBlock Text="{Binding WaitTimeText}" TextAlignment="Center" FontSize="16" Foreground="{DynamicResource Muted}" Margin="0,14,0,28"/>
+                <Border Background="{DynamicResource Soft}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Padding="16,26">
+                    <StackPanel>
+                        <TextBlock Text="&#xE823;" FontFamily="Segoe MDL2 Assets" FontSize="44" TextAlignment="Center" Margin="0,0,0,14"
+                                   Visibility="{Binding ManualWait}" Foreground="{DynamicResource AccentText}"/>
+                        <TextBlock Text="{Binding WaitTitle}" FontSize="22" FontWeight="SemiBold" TextAlignment="Center"/>
+                        <StackPanel Visibility="{Binding ScheduledWait}">
+                            <TextBlock Text="{Binding WaitCountdownText}" TextAlignment="Center" FontSize="60" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}"/>
+                            <TextBlock Text="{Binding WaitDate}" HorizontalAlignment="Center" FontSize="15" Foreground="{DynamicResource Muted}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding WaitHint}" MaxWidth="430" FontSize="16" Margin="0,18,0,0" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Muted}"/>
+                    </StackPanel>
+                </Border>
+                <Button Content="Начать тест" Margin="0,16,0,0" Command="{Binding StartFromWaitCommand}" Visibility="{Binding LegacyStart}"/>
+                <DockPanel Margin="0,26,0,0">
+                    <Button DockPanel.Dock="Right" Content="Покинуть ожидание" Background="{DynamicResource Soft}" Command="{Binding RestartCommand}" IsEnabled="{Binding CanLeaveRoom}" Height="44"/>
+                    <Border Background="{DynamicResource Tint}" CornerRadius="21" Width="42" Height="42" Margin="0,0,12,0">
+                        <TextBlock Text="{Binding Initials}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="{Binding StudentName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="192" FontWeight="SemiBold" FontSize="16"/>
+                    <TextBlock Text="{Binding StudentGroup}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0,6,0" Foreground="{DynamicResource Muted}" FontSize="15"/>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
 </ResourceDictionary>

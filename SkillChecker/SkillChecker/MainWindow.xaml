@@ -6,7 +6,7 @@
         MinWidth="800" MinHeight="600"
         Background="{DynamicResource Canvas}">
 
-    <DockPanel>
+    <DockPanel Background="{DynamicResource Canvas}">
         <DockPanel.Style>
             <Style TargetType="DockPanel">
                 <Style.Triggers>
@@ -31,6 +31,7 @@
             <DockPanel.Style>
                 <Style TargetType="DockPanel">
                     <Style.Triggers>
+                        <DataTrigger Binding="{Binding WaitVisibility}" Value="Visible"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                         <DataTrigger Binding="{Binding TestingVisibility}" Value="Visible"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                     </Style.Triggers>
                 </Style>
@@ -97,6 +98,22 @@
             </Menu>
         </DockPanel>
 
+        <Border DockPanel.Dock="Top" Visibility="{Binding WaitVisibility}" Margin="32,0" Height="80" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Line}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ThemeButton}" Click="ToggleTheme"/>
+                <TextBlock DockPanel.Dock="Right" Text="●   Подключено" Margin="0,0,24,0" VerticalAlignment="Center" FontSize="15" Foreground="{DynamicResource AccentText}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ConnectionNotice}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+                <ContentControl Style="{StaticResource Brand}" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
     <Grid Margin="20">
         <Grid Visibility="{Binding AuthVisibility}" x:Name="AuthPanel" AutomationProperties.Name="Вход в тестирование">
             <Grid.Resources>
@@ -292,32 +309,9 @@
                 </DockPanel>
             </Border>
         </Grid>
-                <!-- Wait -->
-                <Border Style="{StaticResource Card}" Padding="30" VerticalAlignment="Center" Width="500"
-                            Visibility="{Binding WaitVisibility}"
-                            x:Name="WaitPanel"
-                            AutomationProperties.Name="Экран ожидания теста">
-                    <StackPanel>
-                     <TextBlock Text="&#xE823;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource AccentText}" FontSize="36" HorizontalAlignment="Center" Margin="0,0,0,16"
-                               AutomationProperties.Name="Иконка часов"/>
-                     <TextBlock Text="{Binding WaitTestName}" TextWrapping="Wrap" TextAlignment="Center" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
-                               HorizontalAlignment="Center" Margin="0,0,0,8"
-                               AutomationProperties.Name="Название теста"/>
-                     <TextBlock Text="{Binding WaitTimeText}" TextWrapping="Wrap" TextAlignment="Center" FontSize="17" Foreground="{DynamicResource Muted}"
-                               HorizontalAlignment="Center" Margin="0,0,0,24"
-                               AutomationProperties.Name="Время начала теста"/>
-                    <TextBlock Text="{Binding WaitCountdownText}" FontSize="48" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}"
-                               HorizontalAlignment="Center" Margin="0,0,0,32"
-                               AutomationProperties.Name="Обратный отсчёт"
-                               AutomationProperties.HelpText="Время до начала теста"
-                               AutomationProperties.LiveSetting="Polite"/>
-                    <Button Content="Начать тест" Height="48" Width="260"
-                            Command="{Binding StartFromWaitCommand}" Background="{DynamicResource Action}" Foreground="{DynamicResource OnAction}"
-                            FontWeight="SemiBold" FontSize="16" BorderThickness="0"
-                            AutomationProperties.Name="Начать тест"
-                            AutomationProperties.HelpText="{Binding WaitButtonHelpText}"/>
-                    </StackPanel>
-                </Border>
+        <ContentControl x:Name="WaitPanel" Content="{Binding}" ContentTemplate="{StaticResource WaitingCard}"
+                        HorizontalContentAlignment="Stretch" VerticalAlignment="Center" Visibility="{Binding WaitVisibility}"
+                        AutomationProperties.Name="Ожидание тестирования"/>
 
         <Grid Visibility="{Binding TestingVisibility}" x:Name="TestingPanel" Background="{DynamicResource Canvas}" Margin="-20" AutomationProperties.Name="Экран тестирования">
             <Grid.ColumnDefinitions>

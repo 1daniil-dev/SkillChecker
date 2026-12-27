@@ -20,13 +20,31 @@ namespace SkillCheckerServer
             {
                 if (_students.TryGetValue(progress.SessionId, out var previous))
                 {
-                    if (Math.Abs(previous.Owner) > connection || previous.Completed ||
+                    if (Math.Abs(previous.Owner) > connection ||
                         previous.Progress.StudentName != progress.StudentName || previous.Progress.Group != progress.Group)
                         return false;
+                }
+                if (previous?.Completed == true)
+                {
+                    _students[progress.SessionId] = previous with { Owner = connection, Seen = Environment.TickCount64 };
+                    return true;
                 }
                 _students[progress.SessionId] = new Entry(progress, connection, Environment.TickCount64, false);
                 return true;
             }
+        }
+
+        internal bool IsOnline(Guid id)
+        {
+            lock (_students)
+                return _students.TryGetValue(id, out var item) && item.Owner > 0 &&
+                    !item.Completed && Environment.TickCount64 - item.Seen < 12000;
+        }
+
+        internal StudentProgress? Find(long connection, Guid id)
+        {
+            lock (_students)
+                return _students.TryGetValue(id, out var item) && item.Owner == connection ? item.Progress : null;
         }
 
         internal void Complete(long connection, Guid id, string test, int answered, int total)

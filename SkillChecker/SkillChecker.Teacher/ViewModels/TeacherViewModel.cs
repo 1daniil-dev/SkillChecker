@@ -20,48 +20,12 @@ using SkillCheckerServer;
 
 namespace SkillChecker.Teacher.ViewModels
 {
-    public class TeacherViewModel : INotifyPropertyChanged
+    public partial class TeacherViewModel : INotifyPropertyChanged
     {
         public Dashboard Overview { get; private set; } = new Dashboard(Array.Empty<ResultRow>());
 
         private readonly System.Windows.Threading.DispatcherTimer _scheduleTimer = new System.Windows.Threading.DispatcherTimer();
         private DateTime? _nextStart;
-        private string? _overviewName;
-        public TestInfo? OverviewTest { get; private set; }
-        public string BannerTitle => OverviewTest?.Name ?? "Нет тестов";
-        public string BannerStatus => OverviewTest?.StatusText ?? "Создайте первый тест";
-        public string BannerDetails
-        {
-            get
-            {
-                if (OverviewTest == null) return "";
-                if (OverviewTest.DetailsText.Length == 0) return OverviewTest.QuestionCountText;
-                return OverviewTest.QuestionCountText + "  ·  " + OverviewTest.DetailsText;
-            }
-        }
-
-        public void ShowTestOverview(TestInfo? test)
-        {
-            OverviewTest = test;
-            _overviewName = test?.Name;
-            OnPropertyChanged(nameof(OverviewTest));
-            OnPropertyChanged(nameof(BannerTitle));
-            OnPropertyChanged(nameof(BannerStatus));
-            OnPropertyChanged(nameof(BannerDetails));
-            RefreshOverview();
-        }
-
-        private void RestoreOverview()
-        {
-            TestInfo? previous = null;
-            TestInfo? available = null;
-            foreach (var test in Tests)
-            {
-                if (test.Name == _overviewName) previous = test;
-                if (available == null && test.StatusLevel == 0 && test.QuestionCount > 0) available = test;
-            }
-            ShowTestOverview(previous ?? available ?? (Tests.Count > 0 ? Tests[0] : null));
-        }
         private readonly System.Threading.CancellationTokenSource _discoveryStop = new();
         private const int ServerPort = 9000;
 
@@ -144,7 +108,7 @@ namespace SkillChecker.Teacher.ViewModels
             RefreshTestsCommand = new RelayCommand(p => LoadTests());
             RefreshResultsCommand = new RelayCommand(p => LoadResults());
             ExportResultsCommand = new RelayCommand(p => OpenExportRequested?.Invoke(), p => Results.Count > 0);
-            ClearResultsCommand = new RelayCommand(p => ClearResults(), p => Results.Count > 0);
+            ClearResultsCommand = new RelayCommand(p => ClearResults(), p => Results.Count > 0 || History.Count > 0);
             DeleteResultCommand = new RelayCommand(p => DeleteResult(), p => SelectedResult != null);
             SortByDateCommand = new RelayCommand(p => SortBy("date"));
             SortByScoreCommand = new RelayCommand(p => SortBy("score"));
@@ -157,7 +121,16 @@ namespace SkillChecker.Teacher.ViewModels
             _scheduleTimer.Tick += (sender, args) =>
             {
                 Monitoring.Update(_server.Monitor.Snapshot());
+                try { RefreshRoom(); }
+                catch (Exception ex)
+                {
+                    _scheduleTimer.Stop();
+                    SkillChecker.Desktop.NoticeWindow.Present("Не удалось обновить тестирование. " + ex.Message,
+                        "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    _scheduleTimer.Start();
+                }
                 OnPropertyChanged(nameof(LessonLabel));
+                OnPropertyChanged(nameof(RoomCode));
                 if (_nextStart <= DateTime.Now) LoadTests();
             };
             ShowAddresses();
@@ -299,6 +272,7 @@ namespace SkillChecker.Teacher.ViewModels
         public string LessonLabel => _copyTarget == CopyTarget.LessonCode
             ? (_copySucceeded ? "Скопировано ✓" : "Не удалось")
             : (_server.Lesson.Code is string code ? "Код " + code.Insert(3, " ") : "Вход без кода");
+        public string RoomCode => LessonLabel.StartsWith("Код ") ? LessonLabel.Substring(4) : LessonLabel;
         public string LessonAction => _server.Lesson.Code == null ? "Включить код" : "Отключить код";
 
         public void ToggleLessonCode()
@@ -315,6 +289,8 @@ namespace SkillChecker.Teacher.ViewModels
             if (_copyTarget == CopyTarget.LessonCode) _copyTarget = null;
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
             OnPropertyChanged(nameof(LessonLabel));
+            OnPropertyChanged(nameof(RoomCode));
+            OnPropertyChanged(nameof(CodeHint));
             OnPropertyChanged(nameof(LessonAction));
         }
         public string TestsFolderPath { get => _server.TestsFolderPath; }
@@ -358,6 +334,7 @@ namespace SkillChecker.Teacher.ViewModels
         private void StartServer()
         {
             _server.ResultSubmitted += OnResultSubmitted;
+            _server.OpenAccess(Array.Empty<string>());
             _server.Start();
             IsServerRunning = true;
             ServerStatusText = "Сервер запущен";
@@ -443,6 +420,7 @@ namespace SkillChecker.Teacher.ViewModels
         {
             _copyTarget = target;
             OnPropertyChanged(nameof(LessonLabel));
+            OnPropertyChanged(nameof(RoomCode));
             OnPropertyChanged(nameof(AddressLabel));
         }
 
@@ -504,12 +482,12 @@ namespace SkillChecker.Teacher.ViewModels
                     info.TimeMinutes = settingsItem.TimeMinutes;
                     if (!settingsItem.Visible)
                     {
-                        info.StatusText = "Скрыт";
+                        info.StatusText = "Без предвыбора";
                         info.StatusLevel = 2;
                     }
                     else if (settingsItem.StartTime != null && settingsItem.StartTime.Value > DateTime.Now)
                     {
-                        info.StatusText = "Запланирован";
+                        info.StatusText = "Есть дата";
                         info.StatusLevel = 1;
                         if (!_nextStart.HasValue || settingsItem.StartTime < _nextStart)
                         {
@@ -518,7 +496,7 @@ namespace SkillChecker.Teacher.ViewModels
                     }
                     else
                     {
-                        info.StatusText = "Доступен";
+                        info.StatusText = "Готов";
                         info.StatusLevel = 0;
                     }
 
@@ -540,7 +518,8 @@ namespace SkillChecker.Teacher.ViewModels
 
                 Tests.Add(info);
             }
-            RestoreOverview();
+
+            OnPropertyChanged(nameof(OpenTests));
             _scheduleTimer.Start();
         }
 
@@ -566,6 +545,8 @@ namespace SkillChecker.Teacher.ViewModels
         private ResultRow ToRow(TestResult result, string fileName)
         {
             ResultRow row = new ResultRow();
+            row.RunId = result.RunId;
+            row.ParticipantId = result.ParticipantId;
             row.StudentName = result.StudentName;
             row.Group = result.Group;
             row.TestName = result.TestName;
@@ -581,6 +562,8 @@ namespace SkillChecker.Teacher.ViewModels
         private ResultRow ToRow(ResultEntity entity)
         {
             ResultRow row = new ResultRow();
+            row.RunId = entity.RunId;
+            row.ParticipantId = entity.ParticipantId;
             row.StudentName = entity.StudentName;
             row.Group = entity.Group;
             row.TestName = entity.TestName;
@@ -639,7 +622,11 @@ namespace SkillChecker.Teacher.ViewModels
                 item.IsCorrect = answer.IsCorrect;
 
                 Question? question = null;
-                if (questions != null && questions.Count == row.Answers.Count)
+                if (answer.Options != null)
+                {
+                    question = new Question { Options = answer.Options, CorrectAnswerIndices = answer.CorrectIndices };
+                }
+                else if (questions != null && questions.Count == row.Answers.Count)
                 {
                     question = questions[i];
                 }
@@ -828,15 +815,26 @@ namespace SkillChecker.Teacher.ViewModels
             var rows = new List<ResultRow>();
             foreach (var row in Results)
             {
-                if (row.TestName == _overviewName) rows.Add(row);
+                if (ReportId != null && row.RunId == ReportId) rows.Add(row);
             }
+            using var db = new AppDbContext(_server.DbPath);
+            History = RunReport.Build(db.Runs.ToList(), Results);
+            if (ReportId.HasValue && Report == null && Room == null)
+            {
+                ReportId = null;
+                RefreshRoom(true);
+            }
+            OnPropertyChanged(nameof(History));
+            OnPropertyChanged(nameof(ShownHistory));
+            OnPropertyChanged(nameof(NoHistory));
             Overview = new Dashboard(rows);
             OnPropertyChanged(nameof(Overview));
         }
 
         private void RefreshStats()
         {
-            RefreshOverview();
+            if (Room == null || ReportId.HasValue) RefreshOverview();
+            if (ReportId.HasValue) RefreshRoom(true);
             RefreshFilteredStats();
         }
 
@@ -956,7 +954,13 @@ namespace SkillChecker.Teacher.ViewModels
 
         private void ClearResults()
         {
-            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Удалить все результаты? Действие необратимо.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (Room != null || Allowed.Count > 0)
+            {
+                SkillChecker.Desktop.NoticeWindow.Present("Сначала закройте текущее тестирование или самостоятельный доступ.",
+                    "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Удалить все результаты и историю тестирований? Действие необратимо.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;
@@ -979,11 +983,13 @@ namespace SkillChecker.Teacher.ViewModels
                 {
                     entities.Add(entity);
                 }
+                db.Runs.RemoveRange(db.Runs);
                 db.Results.RemoveRange(entities);
                 db.SaveChanges();
             }
 
             Results.Clear();
+            OpenHistory(null);
             RefreshStats();
         }
 
@@ -1035,11 +1041,32 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            string name = Path.GetFileNameWithoutExtension(dialog.FileName);
-            string target = Path.Combine(_server.TestsFolderPath, name + ".json");
-            File.Copy(dialog.FileName, target, true);
-            _server.LoadAllTests();
-            LoadTests();
+            try
+            {
+                var document = TestDocument.Parse(File.ReadAllText(dialog.FileName, Encoding.UTF8));
+                string name = string.IsNullOrWhiteSpace(document.Name) ?
+                    Path.GetFileNameWithoutExtension(dialog.FileName) : document.Name.Trim();
+                if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name is "." or ".." ||
+                    name.Equals("test_settings", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("schedule", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Недопустимое название теста.");
+                string target = Path.Combine(_server.TestsFolderPath, name + ".json");
+                if (File.Exists(target) && SkillChecker.Desktop.NoticeWindow.Present(
+                    $"Заменить тест «{name}»?", "Импорт", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
+                var options = new JsonSerializerOptions { WriteIndented = true,
+                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+                File.WriteAllText(target, JsonSerializer.Serialize(document.Questions, options), Encoding.UTF8);
+                if (document.Settings is TestSettings defaults)
+                    _server.SaveTestSettings(name, defaults.StartTime, defaults.TimeMinutes, defaults.Visible);
+                _server.LoadAllTests();
+                LoadTests();
+            }
+            catch (Exception ex)
+            {
+                SkillChecker.Desktop.NoticeWindow.Present("Не удалось импортировать тест. " + ex.Message,
+                    "Импорт", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         protected void OnPropertyChanged([CallerMemberName] string? name = null)

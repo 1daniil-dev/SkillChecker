@@ -6,6 +6,38 @@ namespace SkillChecker.Teacher.Services;
 
 public static class ExcelExportService
 {
+    public static byte[] BuildRun(Models.RunReport report)
+    {
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("Тестирование");
+        string[] columns = { "ФИО", "Группа", "Тест", "Дата", "Отвечено", "Верно", "Всего", "Балл, %", "Статус" };
+        for (int i = 0; i < columns.Length; i++) sheet.Cell(1, i + 1).Value = columns[i];
+        var header = sheet.Range(1, 1, 1, columns.Length);
+        header.Style.Font.Bold = true;
+        header.Style.Fill.BackgroundColor = XLColor.FromHtml("#83E2C2");
+        sheet.SheetView.FreezeRows(1);
+        int row = 1;
+        foreach (var entry in report.Entries)
+        {
+            row++;
+            sheet.Cell(row, 1).Value = entry.Name;
+            sheet.Cell(row, 2).Value = entry.Group;
+            sheet.Cell(row, 3).Value = report.Test;
+            sheet.Cell(row, 4).Value = report.StartedAt;
+            sheet.Cell(row, 4).Style.DateFormat.Format = "dd.mm.yyyy hh:mm";
+            sheet.Cell(row, 7).Value = report.Questions;
+            sheet.Cell(row, 9).Value = entry.Work == null ? "Нет работы" : "Сдано";
+            if (entry.Work is not { } work) continue;
+            sheet.Cell(row, 5).Value = work.Answered;
+            sheet.Cell(row, 6).Value = work.CorrectAnswers;
+            sheet.Cell(row, 8).Value = work.Score;
+        }
+        sheet.Columns().AdjustToContents();
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
     public static byte[] BuildExcel(List<TestResult> results)
     {
         using XLWorkbook workbook = new XLWorkbook();
