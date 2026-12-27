@@ -1035,11 +1035,32 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            string name = Path.GetFileNameWithoutExtension(dialog.FileName);
-            string target = Path.Combine(_server.TestsFolderPath, name + ".json");
-            File.Copy(dialog.FileName, target, true);
-            _server.LoadAllTests();
-            LoadTests();
+            try
+            {
+                var document = TestDocument.Parse(File.ReadAllText(dialog.FileName, Encoding.UTF8));
+                string name = string.IsNullOrWhiteSpace(document.Name) ?
+                    Path.GetFileNameWithoutExtension(dialog.FileName) : document.Name.Trim();
+                if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name is "." or ".." ||
+                    name.Equals("test_settings", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals("schedule", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Недопустимое название теста.");
+                string target = Path.Combine(_server.TestsFolderPath, name + ".json");
+                if (File.Exists(target) && SkillChecker.Desktop.NoticeWindow.Present(
+                    $"Заменить тест «{name}»?", "Импорт", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
+                var options = new JsonSerializerOptions { WriteIndented = true,
+                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+                File.WriteAllText(target, JsonSerializer.Serialize(document.Questions, options), Encoding.UTF8);
+                if (document.Settings is TestSettings defaults)
+                    _server.SaveTestSettings(name, defaults.StartTime, defaults.TimeMinutes, defaults.Visible);
+                _server.LoadAllTests();
+                LoadTests();
+            }
+            catch (Exception ex)
+            {
+                SkillChecker.Desktop.NoticeWindow.Present("Не удалось импортировать тест. " + ex.Message,
+                    "Импорт", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         protected void OnPropertyChanged([CallerMemberName] string? name = null)
