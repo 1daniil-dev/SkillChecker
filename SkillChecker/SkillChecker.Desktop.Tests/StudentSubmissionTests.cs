@@ -1,4 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
+using System.Windows;
 using SkillChecker.Data;
 using SkillChecker.ViewModels;
 
@@ -104,9 +105,11 @@ namespace SkillChecker.Desktop.Tests
 
             student.SubmitCommand.Execute(null);
             await session.UntilAsync(() => student.AppState == AppState.Result && !student.Busy);
-            Assert.Equal("Ошибка", student.ResultScore);
+            Assert.True(student.SubmissionPending);
+            Assert.Equal("Нет связи", student.ResultScore);
+            Assert.Equal(Visibility.Visible, student.RetryVisibility);
             Assert.Empty(student.ResultItems);
-            Assert.Contains("Не удалось получить результат", student.ResultCorrect);
+            Assert.Contains("Сдача не подтверждена", student.ResultCorrect);
             using var db = new AppDbContext(session.Server.DbPath);
             if (savedBeforeDisconnect)
                 Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);

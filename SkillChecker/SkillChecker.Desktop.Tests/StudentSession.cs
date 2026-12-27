@@ -1,5 +1,7 @@
 ﻿using System.IO;
 using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -15,7 +17,8 @@ namespace SkillChecker.Desktop.Tests
     {
         private readonly string _root = Directory.CreateTempSubdirectory("SkillChecker-Student-").FullName;
         public const string TestName = "Проверка";
-        public Server Server { get; }
+        private readonly X509Certificate2 _certificate = SecureChannel.CreateCertificate();
+        public Server Server { get; private set; }
         public MainViewModel Student { get; } = new MainViewModel { StudentName = "Анна", StudentGroup = "ИС" };
 
         public StudentSession()
@@ -35,7 +38,7 @@ namespace SkillChecker.Desktop.Tests
                 File.WriteAllText(Path.Combine(Server.TestsFolderPath, TestName + ".json"),
                     JsonSerializer.Serialize(questions));
                 Server.InitializeStorage();
-                Server.Start(SecureChannel.CreateCertificate());
+                Server.Start(new X509Certificate2(_certificate));
             }
             catch
             {
@@ -51,6 +54,22 @@ namespace SkillChecker.Desktop.Tests
         [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "OpenAsync")]
         private static extern Task<List<TestListing>> OpenAsync(ClientService service,
             string host, int port, string fingerprint, string? code);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_client")]
+        private static extern ref ProtocolClient? Client(ClientService service);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_socket")]
+        private static extern ref TcpClient? Socket(ProtocolClient client);
+
+        public void BreakConnection() => Socket(Client(Service(Student))!)!.Dispose();
+
+        public void RestartWithoutCode(int port)
+        {
+            Server = new Server(port, _root, IPAddress.Loopback);
+            Server.InitializeStorage();
+            Server.Lesson.SetRequired(false);
+            Server.Start(new X509Certificate2(_certificate));
+        }
 
         public async Task ConnectAsync()
         {
@@ -87,6 +106,7 @@ namespace SkillChecker.Desktop.Tests
         {
             Student.Close();
             Server.Stop();
+            _certificate.Dispose();
             using var connection = new SqliteConnection("Data Source=" + Server.DbPath);
             SqliteConnection.ClearPool(connection);
             Directory.Delete(_root, true);

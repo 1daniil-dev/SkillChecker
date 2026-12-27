@@ -113,5 +113,36 @@ namespace SkillChecker.Desktop.Tests
             using var db = new AppDbContext(session.Server.DbPath);
             Assert.Single(db.Results);
         });
+
+        [Fact]
+        public Task LostReplyIsConfirmedAutomaticallyWithoutEarlyReview() => _wpf.RunAsync(async () =>
+        {
+            using var session = new StudentSession();
+            await JoinAsync(session, new RunOptions(StudentSession.TestName, "ИС", 15));
+            await StartAsync(session);
+            var student = session.Student;
+            student.ToggleOptionCommand.Execute(1);
+            student.ReviewCommand.Execute(null);
+            int notifications = 0;
+            session.Server.ResultSubmitted += (_, _) =>
+            {
+                if (Interlocked.Increment(ref notifications) == 1) session.BreakConnection();
+            };
+            student.SubmitCommand.Execute(null);
+            await session.UntilAsync(() => student.SubmissionPending && !student.Busy);
+            Assert.Empty(student.ResultItems);
+            Assert.Equal(Visibility.Visible, student.RetryVisibility);
+            await session.UntilAsync(() => !student.SubmissionPending && !student.Busy);
+            Assert.Contains("после завершения", student.ResultCorrect);
+            Assert.Empty(student.ResultItems);
+            Assert.Equal(Visibility.Collapsed, student.RetryVisibility);
+
+            session.Server.UpdateRoom((run, now) => run.Finish(now));
+            await session.UntilAsync(() => student.ResultItems.Count == 3);
+            Assert.True(student.ResultItems[0].IsCorrect);
+            Assert.Equal(1, notifications);
+            using var db = new AppDbContext(session.Server.DbPath);
+            Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);
+        });
     }
 }

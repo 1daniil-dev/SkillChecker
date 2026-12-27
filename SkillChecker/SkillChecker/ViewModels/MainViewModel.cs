@@ -96,7 +96,9 @@ namespace SkillChecker.ViewModels
             _clientService.StatusChanged += message => dispatcher.InvokeAsync(() =>
             {
                 ConnectionNotice = message;
-                if (message.Length == 0) RefreshSchedule();
+                if (message.Length != 0) return;
+                if (_retryOnReconnect) SendPendingSubmission();
+                else RefreshSchedule();
             });
             _clientService.SettingsChanged += () => dispatcher.InvokeAsync(RefreshSchedule);
             _questions = new List<Question>();
@@ -178,6 +180,8 @@ namespace SkillChecker.ViewModels
             });
             FlagCommand = new RelayCommand(p => ToggleFlag());
             SubmitCommand = new RelayCommand(ExecuteSubmit);
+            RetrySubmissionCommand = new RelayCommand(_ => SendPendingSubmission());
+            _retryTimer.Tick += (_, _) => SendPendingSubmission();
             SelectTestCardCommand = new RelayCommand(ExecuteSelectTestCard);
             StartFromWaitCommand = new RelayCommand(ExecuteStartFromWait, CheckCanStartFromWait);
             ToggleOptionCommand = new RelayCommand(ExecuteToggleOption);
@@ -232,6 +236,7 @@ namespace SkillChecker.ViewModels
 
         public void Close()
         {
+            ClearSubmission();
             _testTimer.Stop();
             _waitTimer.Stop();
             _progressTimer.Stop();
@@ -481,6 +486,7 @@ namespace SkillChecker.ViewModels
         public RelayCommand GoToQuestionCommand { get; private set; }
         public RelayCommand ReviewCommand { get; }
         public RelayCommand FlagCommand { get; }
+        public RelayCommand RetrySubmissionCommand { get; }
         public RelayCommand SubmitCommand { get; private set; }
         public RelayCommand SelectTestCardCommand { get; private set; }
         public RelayCommand StartFromWaitCommand { get; private set; }

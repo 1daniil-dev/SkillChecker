@@ -9,6 +9,7 @@ namespace SkillChecker.Services
     public sealed class ClientService : IDisposable
     {
         private ProtocolClient? _client;
+        public bool SupportsSubmissionRecovery { get; private set; }
         public event Action<string>? StatusChanged;
         public event Action? SettingsChanged;
 
@@ -78,6 +79,7 @@ namespace SkillChecker.Services
         public async Task<TestQuestionsResult> GetTestQuestionsAsync(string name, Guid? runId = null)
         {
             var content = await Client.RequestAsync<TestContent>(Cmd.GetTest, runId.HasValue ? new SessionTest(runId.Value, name) : name, Cmd.TestData);
+            SupportsSubmissionRecovery = content.SupportsSubmissionRecovery;
             var result = new TestQuestionsResult
             {
                 TimeMinutes = content.TimeMinutes,
@@ -91,13 +93,16 @@ namespace SkillChecker.Services
             return result;
         }
 
-        public Task<Grade> SubmitAnswersAsync(Submission data)
+        public Task<Grade> SubmitAnswersAsync(SubmissionAttempt attempt)
         {
-            return Client.RequestAsync<Grade>(Cmd.SubmitAnswers, data, Cmd.Result);
+            return SupportsSubmissionRecovery
+                ? Client.RequestAsync<Grade>(Cmd.SubmitOnce, attempt, Cmd.Result)
+                : Client.RequestAsync<Grade>(Cmd.SubmitAnswers, attempt.Work, Cmd.Result);
         }
 
         public void Disconnect()
         {
+            SupportsSubmissionRecovery = false;
             _client?.Dispose();
             _client = null;
         }

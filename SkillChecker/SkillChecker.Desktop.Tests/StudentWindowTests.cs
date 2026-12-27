@@ -83,6 +83,16 @@ namespace SkillChecker.Desktop.Tests
         });
 
         [Fact]
+        public Task RetryActionIsBoundAndHiddenWithoutPendingWork() => WithWindow((window, student) =>
+        {
+            student.AppState = AppState.Result;
+            var panel = Assert.IsType<Grid>(window.FindName("ResultPanel"));
+            var retry = Assert.Single(Buttons(panel), b => b.Command == student.RetrySubmissionCommand);
+            Assert.Equal(Visibility.Collapsed, retry.Visibility);
+            Assert.False(student.SubmissionPending);
+        });
+
+        [Fact]
         public Task LoginButtonsAreBoundToStudentCommands() => WithWindow((window, student) =>
         {
             var auth = Assert.IsType<Grid>(window.FindName("AuthPanel"));

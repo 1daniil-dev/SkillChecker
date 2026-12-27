@@ -27,13 +27,13 @@ namespace SkillChecker.ViewModels
 
         private async void SyncRoom()
         {
-            if (_syncing || Busy || !IsConnected) return;
+            if (_syncing || Busy || SubmissionPending || !IsConnected) return;
             _syncing = true;
             var id = _session;
             try
             {
                 var reply = await _clientService.SessionAsync(_run?.Id ?? Guid.Empty);
-                if (id != _session || Busy || !IsConnected) return;
+                if (id != _session || Busy || SubmissionPending || !IsConnected) return;
                 var state = reply.State;
                 if (_run != null && state?.Id != _run.Id)
                     throw new ServerReplyException("Преподаватель закрыл тестирование.");
@@ -77,7 +77,7 @@ namespace SkillChecker.ViewModels
             }
             catch (ServerReplyException ex)
             {
-                if (id != _session) return;
+                if (id != _session || Busy || SubmissionPending || !IsConnected) return;
                 if (_awaitReview)
                 {
                     _awaitReview = false;

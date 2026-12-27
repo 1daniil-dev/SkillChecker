@@ -4,39 +4,10 @@ namespace SkillChecker.ViewModels
 {
     public partial class MainViewModel
     {
-        private async void ShowResult(bool timedOut = false)
-        {
-            if (Busy || (AppState != AppState.Testing && AppState != AppState.Review))
-            {
-                return;
-            }
-            SaveCurrentAnswer();
-            _testTimer.Stop();
-            Busy = true;
-
-            try
-            {
-                var submission = new Common.Protocol.Submission(StudentName, StudentGroup, _selectedTestName, _selectedAnswers, _textAnswers, _run?.Id);
-                var result = await _clientService.SubmitAnswersAsync(submission);
-                DisplayGrade(result, timedOut);
-            }
-            catch (Exception ex)
-            {
-                ResultScore = "Ошибка";
-                ResultCorrect = "Не удалось получить результат. " + ex.Message;
-                ResultItems = new List<ResultItem>();
-                AppState = AppState.Result;
-            }
-            finally
-            {
-                if (!_awaitReview) EndConnection();
-                Busy = false;
-            }
-        }
-
         private void EndConnection()
         {
             _progressTimer.Stop();
+            IsConnected = false;
             _clientService.Disconnect();
             ConnectionNotice = "";
             _run = null;
@@ -48,7 +19,7 @@ namespace SkillChecker.ViewModels
             if (_awaitReview)
             {
                 ResultScore = result.Score + "%";
-                ResultCorrect = $"Верно {result.CorrectAnswers}/{_questions.Count}. Разбор появится после завершения тестирования для группы.";
+                ResultCorrect = $"Работа принята. Верно {result.CorrectAnswers}/{_questions.Count}. Разбор появится после завершения тестирования для группы.";
                 ResultItems = new List<ResultItem>();
                 AppState = AppState.Result;
                 return;
@@ -58,7 +29,7 @@ namespace SkillChecker.ViewModels
 
             ResultScore = result.Score + "%";
             string reason = _run?.StoppedEarly == true ? "Преподаватель завершил тестирование. " : "Время вышло. ";
-            ResultCorrect = (timedOut ? reason + "Ответы отправлены автоматически. " : "") +
+            ResultCorrect = (timedOut ? reason + "Ответы отправлены автоматически. " : "Работа принята. ") +
                 "Правильных ответов: " + result.CorrectAnswers + " из " + result.Answers.Count;
 
             IsPerfectScore = result.Score >= 100.0;

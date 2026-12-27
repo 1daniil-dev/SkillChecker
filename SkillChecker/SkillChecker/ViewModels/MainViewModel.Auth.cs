@@ -284,7 +284,8 @@ namespace SkillChecker.ViewModels
 
         private async void ExecuteRestart(object? parameter)
         {
-            if (Busy) return;
+            if (Busy || !ConfirmLeaving()) return;
+            ClearSubmission();
             if (AppState == AppState.Wait && _run != null)
             {
                 Busy = true;
@@ -318,7 +319,7 @@ namespace SkillChecker.ViewModels
 
         private void ExecuteExit(object? parameter)
         {
-            Application.Current.Shutdown();
+            Application.Current.MainWindow.Close();
         }
     }
 }
