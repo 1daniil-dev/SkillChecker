@@ -158,7 +158,7 @@ namespace SkillCheckerServer
             var views = new List<QuestionView>();
             foreach (var q in _runQuestions)
                 views.Add(new QuestionView { Text = q.Text, Type = q.Type, Options = q.Options });
-            return request.Reply(Commands.TestData, new TestContent(views, null, _run.Options.Minutes));
+            return request.Reply(Commands.TestData, new TestContent(views, null, _run.Options.Minutes, SupportsSubmissionRecovery: true));
         }
     }
 }

@@ -1,4 +1,6 @@
-﻿namespace SkillChecker.Common.Models
+﻿using System.Text.Json.Serialization;
+
+namespace SkillChecker.Common.Models
 {
     public class StudentAnswer
     {
@@ -16,6 +18,8 @@
 
     public class TestResult
     {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? SubmissionFingerprint { get; set; }
         public Guid? RunId { get; set; }
         public Guid? ParticipantId { get; set; }
         public string StudentName { get; set; } = "";

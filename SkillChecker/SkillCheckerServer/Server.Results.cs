@@ -90,7 +90,7 @@ namespace SkillCheckerServer
             return sb.ToString();
         }
 
-        private string SaveResultToFile(TestResult result)
+        private string SaveResultToFile(TestResult result, string? receipt)
         {
             string resultsFolder = Path.Combine(Path.GetDirectoryName(_testsFolder) ?? "", "Results");
             Directory.CreateDirectory(resultsFolder);
@@ -99,7 +99,7 @@ namespace SkillCheckerServer
             string safeTest = SanitizeFileName(result.TestName);
             if (safeName.Length > 40) safeName = safeName.Substring(0, 40);
             if (safeTest.Length > 40) safeTest = safeTest.Substring(0, 40);
-            string fileName = $"result_{safeName}_{safeTest}_{result.Date:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}.json";
+            string fileName = receipt ?? $"result_{safeName}_{safeTest}_{result.Date:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}.json";
 
             JsonSerializerOptions options = new JsonSerializerOptions
             {
@@ -108,7 +108,16 @@ namespace SkillCheckerServer
             };
 
             string json = JsonSerializer.Serialize(result, options);
-            File.WriteAllText(Path.Combine(resultsFolder, fileName), json, Encoding.UTF8);
+            var temp = Path.Combine(resultsFolder, Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                File.WriteAllText(temp, json, Encoding.UTF8);
+                File.Move(temp, Path.Combine(resultsFolder, fileName));
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
             return fileName;
         }
 

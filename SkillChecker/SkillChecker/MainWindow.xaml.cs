@@ -19,6 +19,7 @@ namespace SkillChecker
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
             Loaded += async (_, _) => await _viewModel.SearchAsync();
+            Closing += (_, args) => args.Cancel = !_viewModel.ConfirmLeaving();
             Closed += (_, _) => _viewModel.Close();
             KeyDown += MainWindow_KeyDown;
         }
@@ -98,7 +99,8 @@ namespace SkillChecker
             {
                 if (e.Key == Key.Enter)
                 {
-                    _viewModel.RestartCommand.Execute(null);
+                    if (_viewModel.SubmissionPending) _viewModel.RetrySubmissionCommand.Execute(null);
+                    else _viewModel.RestartCommand.Execute(null);
                     e.Handled = true;
                 }
             }

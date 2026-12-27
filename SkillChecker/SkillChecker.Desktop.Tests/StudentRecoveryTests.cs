@@ -1,0 +1,94 @@
+﻿using System.IO;
+using System.Windows;
+using SkillChecker.Data;
+using SkillChecker.ViewModels;
+
+namespace SkillChecker.Desktop.Tests
+{
+    [Collection(nameof(WpfThread))]
+    public class StudentRecoveryTests
+    {
+        private readonly WpfThread _wpf;
+
+        public StudentRecoveryTests(WpfThread wpf) => _wpf = wpf;
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public Task TemporaryOutageBeforeSubmissionRecoversOriginalAnswers(bool manual) => _wpf.RunAsync(async () =>
+        {
+            using var session = new StudentSession();
+            session.Server.Lesson.SetRequired(false);
+            await session.StartAsync();
+            var student = session.Student;
+            student.ToggleOptionCommand.Execute(1);
+            student.ReviewCommand.Execute(null);
+            var port = session.Server.Port;
+            session.Server.Stop();
+
+            student.SubmitCommand.Execute(null);
+            await session.UntilAsync(() => student.SubmissionPending && !student.Busy);
+            Assert.Equal(Visibility.Visible, student.RetryVisibility);
+            using var db = new AppDbContext(session.Server.DbPath);
+            Assert.Empty(db.Results);
+
+            session.RestartWithoutCode(port);
+            if (manual)
+            {
+                student.RetrySubmissionCommand.Execute(null);
+                student.RetrySubmissionCommand.Execute(null);
+            }
+            await session.UntilAsync(() => !student.SubmissionPending && !student.Busy);
+            Assert.Equal(AppState.Result, student.AppState);
+            Assert.Equal(Visibility.Collapsed, student.RetryVisibility);
+            Assert.StartsWith("Работа принята", student.ResultCorrect);
+            Assert.True(student.ResultItems[0].IsCorrect);
+            Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);
+            Assert.Single(Directory.GetFiles(session.Server.ResultsFolderPath, "*.json"));
+        });
+
+        [Fact]
+        public Task FailedWriteCanBeRetriedWithoutEditingOrRepeatingTheTest() => _wpf.RunAsync(async () =>
+        {
+            using var session = new StudentSession();
+            await session.StartAsync();
+            var student = session.Student;
+            student.GoToQuestionCommand.Execute(2);
+            student.CurrentTextAnswer = "Roma";
+            student.ReviewCommand.Execute(null);
+            File.WriteAllText(session.Server.ResultsFolderPath, "занято");
+            student.SubmitCommand.Execute(null);
+            await session.UntilAsync(() => !student.Busy);
+            Assert.True(student.SubmissionPending);
+            Assert.Equal("Ошибка", student.ResultScore);
+            Assert.Empty(student.ResultItems);
+
+            File.Delete(session.Server.ResultsFolderPath);
+            student.RetrySubmissionCommand.Execute(null);
+            await session.UntilAsync(() => !student.Busy);
+            Assert.False(student.SubmissionPending);
+            Assert.Equal("Roma", student.ResultItems[2].SelectedAnswer);
+            Assert.True(student.ResultItems[2].IsCorrect);
+            using var db = new AppDbContext(session.Server.DbPath);
+            Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);
+        });
+
+        [Fact]
+        public Task ClosingClientCancelsScheduledRetry() => _wpf.RunAsync(async () =>
+        {
+            using var session = new StudentSession();
+            await session.StartAsync();
+            var student = session.Student;
+            session.Server.Stop();
+            student.SubmitCommand.Execute(null);
+            await session.UntilAsync(() => !student.Busy);
+            Assert.True(student.SubmissionPending);
+            student.Close();
+            Assert.False(student.SubmissionPending);
+            student.RetrySubmissionCommand.Execute(null);
+            Assert.False(student.Busy);
+            using var db = new AppDbContext(session.Server.DbPath);
+            Assert.Empty(db.Results);
+        });
+    }
+}
