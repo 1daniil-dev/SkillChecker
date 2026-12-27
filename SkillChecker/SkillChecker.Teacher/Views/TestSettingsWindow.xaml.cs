@@ -16,15 +16,6 @@ namespace SkillChecker.Teacher.Views
             _viewModel = viewModel;
             _testName = testName;
             TestNameText.Text = testName;
-            for (int i = 0; i < 60; i++)
-            {
-                string value = i.ToString("D2", CultureInfo.InvariantCulture);
-                if (i < 24)
-                {
-                    StartHour.Items.Add(value);
-                }
-                StartMinute.Items.Add(value);
-            }
             LoadSettings();
         }
 
@@ -37,13 +28,6 @@ namespace SkillChecker.Teacher.Views
                 return;
             }
 
-            if (settings.StartTime != null)
-            {
-                ScheduleBox.IsChecked = true;
-                StartDatePicker.SelectedDate = settings.StartTime.Value.Date;
-                StartHour.SelectedIndex = settings.StartTime.Value.Hour;
-                StartMinute.SelectedIndex = settings.StartTime.Value.Minute;
-            }
             if (settings.TimeMinutes > 0)
             {
                 LimitToggle.IsChecked = true;
@@ -56,22 +40,7 @@ namespace SkillChecker.Teacher.Views
         {
             ErrorText.Text = "";
 
-            DateTime? startTime = null;
-            if (ScheduleBox.IsChecked == true)
-            {
-                if (StartDatePicker.SelectedDate == null)
-                {
-                    ErrorText.Text = "Укажите дату начала теста";
-                    return;
-                }
-                if (StartHour.SelectedIndex < 0 || StartMinute.SelectedIndex < 0)
-                {
-                    ErrorText.Text = "Выберите часы и минуты начала теста";
-                    return;
-                }
-                startTime = StartDatePicker.SelectedDate.Value.Date.AddHours(StartHour.SelectedIndex).AddMinutes(StartMinute.SelectedIndex);
-            }
-
+            DateTime? startTime = _viewModel.GetTestSettingsFor(_testName)?.StartTime;
             int minutes = 0;
             string limitText = LimitBox.Text.Trim();
             if (LimitToggle.IsChecked == true)
@@ -92,7 +61,7 @@ namespace SkillChecker.Teacher.Views
 
         private void Remove_Click(object sender, RoutedEventArgs e)
         {
-            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Сбросить настройки теста «" + _testName + "»? Тест станет виден учащимся без расписания и ограничения времени.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Сбросить настройки теста «" + _testName + "»? Будут сброшены длительность и параметры по умолчанию.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;

@@ -25,6 +25,8 @@ namespace SkillChecker.Teacher
         public MainWindow()
         {
             InitializeComponent();
+            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
             _viewModel = new TeacherViewModel();
             DataContext = _viewModel;
             _viewModel.OpenEditorRequested += OpenEditor;
@@ -32,7 +34,7 @@ namespace SkillChecker.Teacher
             _viewModel.OpenPreviewRequested += OpenPreview;
             _viewModel.OpenExportRequested += OpenExport;
             _viewModel.PropertyChanged += ViewModel_PropertyChanged;
-            NavList.SizeChanged += (_, _) => NavList.Tag = NavList.ActualWidth < 565 ? "compact" : "";
+            NavList.SizeChanged += (_, _) => NavList.Tag = NavList.ActualWidth < 575 ? "compact" : "";
             NavList.SelectedIndex = 0;
             UpdatePanels();
         }
@@ -58,6 +60,12 @@ namespace SkillChecker.Teacher
 
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
+            if (e.Key == Key.Escape && SessionEditor.IsVisible)
+            {
+                CloseEditor();
+                e.Handled = true;
+                return;
+            }
             if (e.Key == Key.Escape && DetailsPanel.IsVisible)
             {
                 _viewModel.SelectedResult = null;
@@ -74,6 +82,9 @@ namespace SkillChecker.Teacher
 
         private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(TeacherViewModel.WaitingVisible) && SessionEditor.Content is RunView &&
+                _viewModel.RunningVisible == Visibility.Visible)
+                CloseEditor();
             if (e.PropertyName != nameof(TeacherViewModel.SelectedResult))
             {
                 return;
@@ -113,43 +124,15 @@ namespace SkillChecker.Teacher
             ListBoxItem? item = NavList.SelectedItem as ListBoxItem;
             string tag = item != null ? (item.Tag as string ?? "") : "";
 
-            OverviewPanel.Visibility = tag == "overview" ? Visibility.Visible : Visibility.Collapsed;
-            Sidebar.Visibility = OverviewPanel.Visibility;
-            HeaderBrand.Visibility = tag == "overview" ? Visibility.Collapsed : Visibility.Visible;
-            AllResults.Visibility = OverviewPanel.Visibility;
-            HeaderActions.Visibility = HeaderBrand.Visibility;
+            bool details = (tag == "results" || tag == "overview") && _viewModel.SelectedResult != null;
+            if (tag != "overview") SessionEditor.Content = null;
+            SessionEditor.Visibility = SessionEditor.Content == null ? Visibility.Collapsed : Visibility.Visible;
+            OverviewPanel.Visibility = tag == "overview" && !details && SessionEditor.Content == null ? Visibility.Visible : Visibility.Collapsed;
             MonitorPanel.Visibility = tag == "monitor" ? Visibility.Visible : Visibility.Collapsed;
             TestsPanel.Visibility = tag == "tests" ? Visibility.Visible : Visibility.Collapsed;
-            bool details = tag == "results" && _viewModel.SelectedResult != null;
+
             ResultsPanel.Visibility = tag == "results" && !details ? Visibility.Visible : Visibility.Collapsed;
             DetailsPanel.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        private void OpenOverviewTest(object sender, RoutedEventArgs e)
-        {
-            if (_viewModel.OverviewTest != null) OpenPreview(_viewModel.OverviewTest.Name);
-        }
-
-        private void ChooseTest(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button button && button.DataContext is TestInfo test)
-            {
-                _viewModel.ShowTestOverview(test);
-                TestPicker.IsOpen = false;
-                NavList.SelectedIndex = 0;
-            }
-        }
-
-        private void ShowTestList(object sender, RoutedEventArgs e)
-        {
-            TestPicker.IsOpen = false;
-            NavList.SelectedItem = TestsTab;
-        }
-
-        private void ShowResults(object sender, RoutedEventArgs e)
-        {
-            _viewModel.SearchText = "";
-            NavList.SelectedItem = ResultsTab;
         }
 
         private void ClearTestSearch(object sender, RoutedEventArgs e)
