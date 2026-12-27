@@ -7,6 +7,7 @@
         public const string GetTest = "GET_TEST";
         public const string TestData = "TEST_DATA";
         public const string SubmitAnswers = "SUBMIT";
+        public const string SubmitOnce = "SUBMIT_ONCE";
         public const string Result = "RESULT";
         public const string CheckStart = "CHECK_START";
         public const string StartOk = "START_OK";

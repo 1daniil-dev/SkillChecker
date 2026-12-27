@@ -52,7 +52,11 @@ namespace SkillChecker.Tests
                 {
                     var work = CorrectWork(students[i], id);
                     if (i % 2 == 0) work.Answers[0].Clear();
-                    var grade = await SubmitAsync(clients[i], work);
+                    var attempt = new SubmissionAttempt(Guid.NewGuid(), work);
+                    var grade = await SendAttemptAsync(clients[i], attempt);
+                    var confirmation = await SendAttemptAsync(clients[i], attempt);
+                    Assert.Equal(grade.Score, confirmation.Score);
+                    Assert.Empty(confirmation.Answers);
                     Assert.Equal(i % 2 == 0 ? 66.7 : 100, grade.Score);
                     Assert.Empty(grade.Answers);
                 }));
