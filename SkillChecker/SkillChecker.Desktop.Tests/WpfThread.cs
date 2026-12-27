@@ -43,6 +43,9 @@ namespace SkillChecker.Desktop.Tests
         public Task RunAsync(Action action) =>
             _dispatcher.InvokeAsync(action).Task.WaitAsync(TimeSpan.FromSeconds(15));
 
+        public Task RunAsync(Func<Task> action) =>
+            _dispatcher.InvokeAsync(action).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(35));
+
         public void Dispose()
         {
             _dispatcher.BeginInvoke(new Action(() => Application.Current.Shutdown()));

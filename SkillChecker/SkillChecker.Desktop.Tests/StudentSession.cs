@@ -1,0 +1,95 @@
+﻿using System.IO;
+using System.Net;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using SkillChecker.Common.Models;
+using SkillChecker.Common.Protocol;
+using SkillChecker.Services;
+using SkillChecker.ViewModels;
+using SkillCheckerServer;
+
+namespace SkillChecker.Desktop.Tests
+{
+    internal sealed class StudentSession : IDisposable
+    {
+        private readonly string _root = Directory.CreateTempSubdirectory("SkillChecker-Student-").FullName;
+        public const string TestName = "Проверка";
+        public Server Server { get; }
+        public MainViewModel Student { get; } = new MainViewModel { StudentName = "Анна", StudentGroup = "ИС" };
+
+        public StudentSession()
+        {
+            Server = new Server(0, _root, IPAddress.Loopback);
+            try
+            {
+                Directory.CreateDirectory(Server.TestsFolderPath);
+                var questions = new[]
+                {
+                    new Question { Text = "Один", Options = new() { "А", "Б" }, CorrectAnswerIndex = 1 },
+                    new Question { Text = "Несколько", Type = QuestionTypes.Multiple,
+                        Options = new() { "А", "Б", "В" }, CorrectAnswerIndices = new() { 0, 2 } },
+                    new Question { Text = "Столица Италии", Type = QuestionTypes.Text,
+                        AcceptableAnswers = new() { "Рим", "Roma" } }
+                };
+                File.WriteAllText(Path.Combine(Server.TestsFolderPath, TestName + ".json"),
+                    JsonSerializer.Serialize(questions));
+                Server.InitializeStorage();
+                Server.Start(SecureChannel.CreateCertificate());
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        // Задаём сертификат локального сервера без записи в профиль пользователя.
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_clientService")]
+        private static extern ref ClientService Service(MainViewModel student);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "OpenAsync")]
+        private static extern Task<List<TestListing>> OpenAsync(ClientService service,
+            string host, int port, string fingerprint, string? code);
+
+        public async Task ConnectAsync()
+        {
+            var service = Service(Student);
+            await OpenAsync(service, "127.0.0.1", Server.Port, Server.CertificateFingerprint, Server.Lesson.Code);
+            await service.RegisterAsync(new StudentProgress(Guid.NewGuid(), Student.StudentName, Student.StudentGroup));
+            Student.IsConnected = true;
+            Student.RefreshCommand.Execute(null);
+            await UntilAsync(() => !Student.Busy);
+            Assert.Empty(Student.StatusMessage);
+        }
+
+        public async Task StartAsync()
+        {
+            await ConnectAsync();
+            var card = Assert.Single(Student.TestCards);
+            Student.SelectTestCardCommand.Execute(card.Name);
+            await UntilAsync(() => !Student.Busy);
+            Assert.Equal(AppState.Testing, Student.AppState);
+        }
+
+        public async Task UntilAsync(Func<bool> condition)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            while (!condition())
+            {
+                if (timeout.IsCancellationRequested)
+                    throw new TimeoutException($"Состояние {Student.AppState}. {Student.StatusMessage} {Student.ConnectionNotice}");
+                await Task.Delay(20);
+            }
+        }
+
+        public void Dispose()
+        {
+            Student.Close();
+            Server.Stop();
+            using var connection = new SqliteConnection("Data Source=" + Server.DbPath);
+            SqliteConnection.ClearPool(connection);
+            Directory.Delete(_root, true);
+        }
+    }
+}
