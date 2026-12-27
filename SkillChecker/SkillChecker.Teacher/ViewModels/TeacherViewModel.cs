@@ -566,6 +566,8 @@ namespace SkillChecker.Teacher.ViewModels
         private ResultRow ToRow(TestResult result, string fileName)
         {
             ResultRow row = new ResultRow();
+            row.RunId = result.RunId;
+            row.ParticipantId = result.ParticipantId;
             row.StudentName = result.StudentName;
             row.Group = result.Group;
             row.TestName = result.TestName;
@@ -581,6 +583,8 @@ namespace SkillChecker.Teacher.ViewModels
         private ResultRow ToRow(ResultEntity entity)
         {
             ResultRow row = new ResultRow();
+            row.RunId = entity.RunId;
+            row.ParticipantId = entity.ParticipantId;
             row.StudentName = entity.StudentName;
             row.Group = entity.Group;
             row.TestName = entity.TestName;
@@ -639,7 +643,11 @@ namespace SkillChecker.Teacher.ViewModels
                 item.IsCorrect = answer.IsCorrect;
 
                 Question? question = null;
-                if (questions != null && questions.Count == row.Answers.Count)
+                if (answer.Options != null)
+                {
+                    question = new Question { Options = answer.Options, CorrectAnswerIndices = answer.CorrectIndices };
+                }
+                else if (questions != null && questions.Count == row.Answers.Count)
                 {
                     question = questions[i];
                 }
@@ -956,7 +964,7 @@ namespace SkillChecker.Teacher.ViewModels
 
         private void ClearResults()
         {
-            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Удалить все результаты? Действие необратимо.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Удалить все результаты и историю тестирований? Действие необратимо.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;
@@ -979,6 +987,7 @@ namespace SkillChecker.Teacher.ViewModels
                 {
                     entities.Add(entity);
                 }
+                db.Runs.RemoveRange(db.Runs);
                 db.Results.RemoveRange(entities);
                 db.SaveChanges();
             }
