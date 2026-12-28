@@ -87,7 +87,7 @@ namespace SkillChecker.ViewModels
                 else
                 {
                     _run = null;
-                    ExecuteRestart(null);
+                    Restart();
                     StatusMessage = ex.Message;
                 }
             }

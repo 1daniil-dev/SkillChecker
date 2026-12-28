@@ -9,7 +9,19 @@ namespace SkillChecker.Desktop
             InitializeComponent();
         }
 
-        public static MessageBoxResult Present(string message, string title, MessageBoxButton buttons, MessageBoxImage image)
+        public static NoticeWindow CreateExit(string title, string message, string action, string cancel)
+        {
+            var window = Create(message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            window.Cancel.Content = cancel;
+            window.Cancel.SetResourceReference(StyleProperty, "ActionButton");
+            window.Accept.Content = action;
+            window.Accept.SetResourceReference(StyleProperty, "DangerButton");
+            window.Accept.FontSize = window.Cancel.FontSize;
+            window.Accept.Padding = window.Cancel.Padding;
+            return window;
+        }
+
+        private static NoticeWindow Create(string message, string title, MessageBoxButton buttons, MessageBoxImage image)
         {
             bool confirm = buttons == MessageBoxButton.YesNo;
             NoticeWindow window = new NoticeWindow();
@@ -44,8 +56,14 @@ namespace SkillChecker.Desktop
                 window.Accept.IsCancel = true;
             }
 
+            return window;
+        }
+
+        public static MessageBoxResult Present(string message, string title, MessageBoxButton buttons, MessageBoxImage image)
+        {
+            var window = Create(message, title, buttons, image);
             bool accepted = window.ShowDialog() == true;
-            if (!confirm)
+            if (buttons != MessageBoxButton.YesNo)
             {
                 return MessageBoxResult.OK;
             }
