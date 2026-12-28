@@ -163,23 +163,33 @@ namespace SkillCheckerServer
                         await request.Error("Обновите клиент SkillChecker до протокола v2.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
                         return;
                     }
-                    if (!ready && !await Lesson.AcceptAsync(tls, request,
-                        ((IPEndPoint)client.Client.RemoteEndPoint!).Address, CertificateFingerprint, timeout.Token).ConfigureAwait(false))
-                        return;
+                    if (!ready)
+                    {
+                        if (request.Ticket is { } ticket && Monitor.TryResume(connection, ticket))
+                            session = ticket.SessionId;
+                        else if (!await Lesson.AcceptAsync(tls, request,
+                            ((IPEndPoint)client.Client.RemoteEndPoint!).Address, CertificateFingerprint, timeout.Token).ConfigureAwait(false))
+                            return;
+                    }
                     ProtocolMessage response;
                     try
                     {
-                        if (request.Type == ProtocolMessage.Ping && request.Payload.ValueKind == JsonValueKind.Object)
+                        if (!ready && session != Guid.Empty)
+                            response = request.Reply(ProtocolMessage.Resumed, true);
+                        else if (request.Type == ProtocolMessage.Ping && request.Payload.ValueKind == JsonValueKind.Object)
                         {
                             var progress = request.Body<StudentProgress>();
-                            if ((session != Guid.Empty && session != progress.SessionId) || !Monitor.Update(connection, progress))
+                            if ((session != Guid.Empty && session != progress.SessionId) ||
+                                !Monitor.Update(connection, progress, out var issued))
                             {
                                 await request.Error("Некорректные данные мониторинга.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
                                 return;
                             }
                             session = progress.SessionId;
+                            response = request.Reply(ProtocolMessage.Ping, true) with { Ticket = issued };
                         }
-                        response = ProcessCommand(request, connection, session);
+                        else
+                            response = ProcessCommand(request, connection, session);
                     }
                     catch (JsonException)
                     {

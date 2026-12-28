@@ -1,4 +1,5 @@
-﻿using SkillChecker.Common.Protocol;
+﻿using System.Security.Cryptography;
+using SkillChecker.Common.Protocol;
 
 namespace SkillCheckerServer
 {
@@ -6,15 +7,32 @@ namespace SkillCheckerServer
 
     public sealed class LiveMonitor
     {
-        private sealed record Entry(StudentProgress Progress, long Owner, long Seen, bool Completed);
+        private const long RetentionSeconds = 2 * 60 * 60;
+        private sealed record Entry(StudentProgress Progress, long Owner, long Seen, bool Completed, byte[] Token);
 
         private readonly Dictionary<Guid, Entry> _students = new();
         private long _sequence;
 
         internal long NewConnection() => Interlocked.Increment(ref _sequence);
 
-        internal bool Update(long connection, StudentProgress progress)
+        internal bool TryResume(long connection, SessionTicket ticket)
         {
+            lock (_students)
+            {
+                long now = Environment.TickCount64;
+                if (!_students.TryGetValue(ticket.SessionId, out var item) ||
+                    Math.Abs(item.Owner) >= connection || now - item.Seen >= RetentionSeconds * 1000 ||
+                    !CryptographicOperations.FixedTimeEquals(item.Token, ticket.Token))
+                    return false;
+
+                _students[ticket.SessionId] = item with { Owner = connection, Seen = now };
+                return true;
+            }
+        }
+
+        internal bool Update(long connection, StudentProgress progress, out SessionTicket? ticket)
+        {
+            ticket = null;
             if (!progress.IsValid()) return false;
             lock (_students)
             {
@@ -24,12 +42,18 @@ namespace SkillCheckerServer
                         previous.Progress.StudentName != progress.StudentName || previous.Progress.Group != progress.Group)
                         return false;
                 }
-                if (previous?.Completed == true)
+                // После обычного входа выдаём новый токен. При восстановлении сохраняем прежний.
+                byte[] token;
+                if (previous != null && previous.Owner == connection)
+                    token = previous.Token;
+                else
                 {
-                    _students[progress.SessionId] = previous with { Owner = connection, Seen = Environment.TickCount64 };
-                    return true;
+                    token = RandomNumberGenerator.GetBytes(32);
+                    ticket = new SessionTicket(progress.SessionId, token);
                 }
-                _students[progress.SessionId] = new Entry(progress, connection, Environment.TickCount64, false);
+                _students[progress.SessionId] = previous?.Completed == true
+                    ? previous with { Owner = connection, Seen = Environment.TickCount64, Token = token }
+                    : new Entry(progress, connection, Environment.TickCount64, false, token);
                 return true;
             }
         }
@@ -76,7 +100,7 @@ namespace SkillCheckerServer
                 {
                     long elapsed = (now - item.Seen) / 1000;
                     var progress = item.Progress;
-                    if (elapsed >= 7200)
+                    if (elapsed >= RetentionSeconds)
                     {
                         _students.Remove(progress.SessionId);
                         continue;

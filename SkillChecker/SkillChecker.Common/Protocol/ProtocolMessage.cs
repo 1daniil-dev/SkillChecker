@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 using SkillChecker.Common.Models;
 
 namespace SkillChecker.Common.Protocol
@@ -12,9 +13,13 @@ namespace SkillChecker.Common.Protocol
     {
         public const int CurrentVersion = 2;
         public const string Hello = "HELLO";
+        public const string Resumed = "RESUMED";
         public const string SettingsChanged = "SETTINGS_CHANGED";
         public const string Ping = "PING";
         private static readonly JsonSerializerOptions Options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SessionTicket? Ticket { get; init; }
 
         public static ProtocolMessage Request(string type, object payload)
         {
@@ -62,6 +67,7 @@ namespace SkillChecker.Common.Protocol
         }
     }
 
+    public sealed record SessionTicket(Guid SessionId, byte[] Token);
     public sealed record TestListing(string Name, DateTime? StartTime, int TimeMinutes);
     public sealed record TestContent(List<QuestionView> Questions, DateTime? WaitUntil, int TimeMinutes,
         bool SupportsSubmissionRecovery = false);
