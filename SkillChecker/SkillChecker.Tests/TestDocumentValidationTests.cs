@@ -32,6 +32,31 @@ namespace SkillChecker.Tests
         }
 
         [Theory]
+        [InlineData("Single", "4", "4")]
+        [InlineData("Single", "4", " 4 ")]
+        [InlineData("Multiple", "Москва", "Москва  ")]
+        public void DuplicateChoicesRejectImportAndLibrary(string type, string first, string last)
+        {
+            var question = new Question
+            {
+                Type = type, Text = "Выберите", Options = new() { first, "Другой", last },
+                CorrectAnswerIndex = 0, CorrectAnswerIndices = new() { 0 }
+            };
+            string json = "[" + Single + "," + JsonSerializer.Serialize(question) + "]";
+            var error = Assert.Throws<JsonException>(() => TestDocument.Parse(json));
+            Assert.Contains("Вопрос 2", error.Message);
+            Assert.Contains("должны различаться", error.Message);
+            Assert.Throws<JsonException>(() => TestDocument.ReadQuestions(json));
+        }
+
+        [Fact]
+        public void DifferentCaseAndMathSymbolsAreDistinctChoices()
+        {
+            const string json = """[{"Text":"Выберите","Options":["А","а","x²","x³"],"CorrectAnswerIndex":0}]""";
+            Assert.Equal(4, Assert.Single(TestDocument.Parse(json).Questions).Options.Count);
+        }
+
+        [Theory]
         [InlineData("null")]
         [InlineData("true")]
         [InlineData("[")]

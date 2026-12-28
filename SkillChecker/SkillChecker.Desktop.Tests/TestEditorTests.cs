@@ -56,6 +56,29 @@ namespace SkillChecker.Desktop.Tests
             Assert.Empty(Directory.GetFiles(_folder));
         });
 
+        [Theory]
+        [InlineData("Light", QuestionTypes.Single)]
+        [InlineData("Dark", QuestionTypes.Multiple)]
+        public Task DuplicateWarningIsVisibleInEditor(string theme, string type) => WithEditor(editor =>
+        {
+            using var palette = ExitDialog.UseTheme(theme);
+            editor.Width = 960;
+            editor.Height = 640;
+            editor.ShowInTaskbar = false;
+            editor.Show();
+            var question = Assert.Single(editor.Questions);
+            FillSingle(question);
+            question.Type = type;
+            question.Options[0].Text = "4";
+            Click(editor, "SaveButton");
+            editor.UpdateLayout();
+            var error = Control<TextBlock>(editor, "ErrorText");
+            Assert.True(error.IsVisible);
+            Assert.Contains("Вопрос 1", error.Text);
+            Assert.Contains("должны различаться", error.Text);
+            Assert.Empty(Directory.GetFiles(_folder));
+        });
+
         [Fact]
         public Task RemovingMiddleQuestionRenumbersAndSelectsNext() => WithEditor(editor =>
         {
@@ -82,6 +105,7 @@ namespace SkillChecker.Desktop.Tests
         [InlineData(" ", "А", "Б", true, false, "не указан текст")]
         [InlineData("Вопрос", " ", "Б", false, true, "заполните все варианты")]
         [InlineData("Вопрос", "А", "Б", false, false, "отметьте правильный")]
+        [InlineData("Вопрос", "4", " 4 ", true, false, "должны различаться")]
         [InlineData("Вопрос", "А", "Б", true, true, "только один")]
         public Task SaveSelectsInvalidQuestionWithoutWritingPartialTest(
             string text, string a, string b, bool first, bool second, string message) => WithEditor(editor =>
