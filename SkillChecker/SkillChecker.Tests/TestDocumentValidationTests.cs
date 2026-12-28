@@ -8,6 +8,30 @@ namespace SkillChecker.Tests
         private const string Single = """{"Text":"Выберите","Options":["А","Б"],"CorrectAnswerIndex":1}""";
 
         [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void MissingIndexIdentifiesTheSecondQuestion(bool wrapped)
+        {
+            var array = $$"""[{{Single}},{"text":"Столица Италии","options":["Париж","Рим"]}]""";
+            var json = wrapped ? $$"""{"questions":{{array}} }""" : array;
+            var error = Assert.Throws<JsonException>(() => TestDocument.Parse(json));
+            Assert.Contains("Вопрос 2", error.Message);
+            Assert.Contains("правильный вариант", error.Message);
+            Assert.Throws<JsonException>(() => TestDocument.ReadQuestions(array));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ExplicitZeroSelectsFirstOption(bool wrapped)
+        {
+            const string array = """[{"text":"Столица","options":["Рим","Париж"],"correctAnswerIndex":0}]""";
+            var json = wrapped ? $$"""{"Questions":{{array}} }""" : array;
+            Assert.Equal(0, Assert.Single(TestDocument.Parse(json).Questions).CorrectAnswerIndex);
+            Assert.Equal(0, Assert.Single(TestDocument.ReadQuestions(array)).CorrectAnswerIndex);
+        }
+
+        [Theory]
         [InlineData("null")]
         [InlineData("true")]
         [InlineData("[")]
