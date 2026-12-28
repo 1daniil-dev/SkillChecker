@@ -453,14 +453,14 @@ namespace SkillChecker.Teacher.ViewModels
             string[] files = Directory.GetFiles(_server.TestsFolderPath, "*.json");
             for (int i = 0; i < files.Length; i++)
             {
-                string fileName = Path.GetFileName(files[i]);
-                if (fileName == "test_settings.json")
+                string name = Path.GetFileNameWithoutExtension(files[i]);
+                if (!TestNameRules.IsValid(name))
                 {
                     continue;
                 }
 
                 TestInfo info = new TestInfo();
-                info.Name = Path.GetFileNameWithoutExtension(files[i]);
+                info.Name = name;
 
                 try
                 {
@@ -1027,6 +1027,12 @@ namespace SkillChecker.Teacher.ViewModels
                 counter++;
             }
 
+            if (!TestNameRules.IsValid(newName))
+            {
+                SkillChecker.Desktop.NoticeWindow.Present("Сократите название теста перед копированием.",
+                    "Копирование", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             File.Copy(source, Path.Combine(_server.TestsFolderPath, newName + ".json"));
             _server.LoadAllTests();
             LoadTests();
@@ -1046,9 +1052,7 @@ namespace SkillChecker.Teacher.ViewModels
                 var document = TestDocument.Parse(File.ReadAllText(dialog.FileName, Encoding.UTF8));
                 string name = string.IsNullOrWhiteSpace(document.Name) ?
                     Path.GetFileNameWithoutExtension(dialog.FileName) : document.Name.Trim();
-                if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name is "." or ".." ||
-                    name.Equals("test_settings", StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals("schedule", StringComparison.OrdinalIgnoreCase))
+                if (!TestNameRules.IsValid(name))
                     throw new InvalidDataException("Недопустимое название теста.");
                 string target = Path.Combine(_server.TestsFolderPath, name + ".json");
                 if (File.Exists(target) && SkillChecker.Desktop.NoticeWindow.Present(

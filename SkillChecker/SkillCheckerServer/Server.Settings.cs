@@ -17,14 +17,13 @@ namespace SkillCheckerServer
                 string[] files = Directory.GetFiles(_testsFolder, "*.json");
                 for (int i = 0; i < files.Length; i++)
                 {
-                    string fileName = Path.GetFileName(files[i]);
-                    if (fileName == "test_settings.json" || fileName == "schedule.json") continue;
+                    string name = Path.GetFileNameWithoutExtension(files[i]);
+                    if (!TestNameRules.IsValid(name)) continue;
 
                     try
                     {
                         string json = File.ReadAllText(files[i], Encoding.UTF8);
                         var questions = TestDocument.ReadQuestions(json);
-                        string name = Path.GetFileNameWithoutExtension(files[i]);
                         _tests[name] = questions;
                         Log("Загружен тест: " + name + " (" + questions.Count + " вопросов)");
                     }
@@ -199,8 +198,7 @@ namespace SkillCheckerServer
                 int testFileCount = 0;
                 for (int i = 0; i < files.Length; i++)
                 {
-                    string fileName = Path.GetFileName(files[i]);
-                    if (fileName != "test_settings.json" && fileName != "schedule.json") testFileCount++;
+                    if (TestNameRules.IsValid(Path.GetFileNameWithoutExtension(files[i]))) testFileCount++;
                 }
                 if (testFileCount != _tests.Count)
                 {
