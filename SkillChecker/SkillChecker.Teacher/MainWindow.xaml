@@ -631,6 +631,7 @@
                         <ComboBoxItem Content="Готовые"/>
                         <ComboBoxItem Content="С датой"/>
                         <ComboBoxItem Content="Без предвыбора"/>
+                        <ComboBoxItem Content="С ошибками"/>
                     </ComboBox>
                 </DockPanel>
                 <Border Style="{StaticResource Card}" Padding="0">
@@ -705,6 +706,11 @@
                                             <DataTrigger Binding="{Binding StatusLevel}" Value="2">
                                                 <Setter TargetName="Status" Property="Background" Value="{DynamicResource Soft}"/>
                                                 <Setter TargetName="StatusText" Property="Foreground" Value="{DynamicResource Muted}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StatusLevel}" Value="3">
+                                                <Setter TargetName="Status" Property="Background" Value="{DynamicResource Soft}"/>
+                                                <Setter TargetName="Status" Property="ToolTip" Value="{Binding DetailsText}"/>
+                                                <Setter TargetName="StatusText" Property="Foreground" Value="{DynamicResource Bad}"/>
                                             </DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate>

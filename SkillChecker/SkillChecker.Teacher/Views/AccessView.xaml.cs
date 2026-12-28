@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using SkillChecker.Common.Models;
 using SkillChecker.Teacher.Models;
 
 namespace SkillChecker.Teacher.Views
@@ -36,7 +37,7 @@ namespace SkillChecker.Teacher.Views
         public AccessView(IEnumerable<TestInfo> tests, List<string> allowed)
         {
             InitializeComponent();
-            foreach (var test in tests.Where(t => t.QuestionCount > 0))
+            foreach (var test in tests.Where(t => t.QuestionCount > 0 && TestSettings.IsValidDuration(t.TimeMinutes)))
                 _items.Add(new Choice(test, allowed.Count == 0 ? test.StatusLevel != 2 : allowed.Contains(test.Name)));
             if (allowed.Count > 0) Save.Content = "Сохранить";
             Filter();

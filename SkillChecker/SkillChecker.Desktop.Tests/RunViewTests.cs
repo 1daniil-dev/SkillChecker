@@ -27,6 +27,20 @@ namespace SkillChecker.Desktop.Tests
         }
 
         [Theory]
+        [InlineData(1)]
+        [InlineData(1440)]
+        public Task GroupDurationAcceptsBothLimits(int minutes) => _wpf.RunAsync(() =>
+        {
+            var view = new RunView(new[] { _test });
+            RunOptions? saved = null;
+            view.Saved += options => saved = options;
+            Control<TextBox>(view, "Group").Text = "ИС";
+            Control<TextBox>(view, "Minutes").Text = minutes.ToString();
+            Save(view);
+            Assert.Equal(minutes, saved?.Minutes);
+        });
+
+        [Theory]
         [InlineData("", "15")]
         [InlineData("  ", "15")]
         [InlineData("ИС", "")]

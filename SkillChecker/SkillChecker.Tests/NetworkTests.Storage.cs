@@ -95,10 +95,42 @@ namespace SkillChecker.Tests
         }
 
         [Fact]
+        public async Task OutOfRangeLegacyDurationBlocksIndependentAccessUntilCorrected()
+        {
+            string path = Path.Combine(_server.TestsFolderPath, "test_settings.json");
+            string original = """{"Проверка":{"TimeMinutes":1441}}""";
+            File.WriteAllText(path, original);
+            _server.OpenAccess(new[] { TestName });
+            using var client = Connect();
+            await RegisterAsync(client, new StudentProgress(Guid.NewGuid(), "Анна", "ИС"));
+            var catalog = await client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList);
+            Assert.Empty(catalog);
+            await Assert.ThrowsAsync<ServerReplyException>(() =>
+                client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData));
+            Assert.Equal(original, File.ReadAllText(path));
+            _server.SaveTestSettings(TestName, null, 1440, true);
+            var content = await client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
+            Assert.Equal(1440, content.TimeMinutes);
+        }
+
+        [Fact]
+        public void ReservedScheduleFileIsPreservedButCannotStartARoom()
+        {
+            string path = Path.Combine(_server.TestsFolderPath, "Schedule.json");
+            string source = File.ReadAllText(Path.Combine(_server.TestsFolderPath, TestName + ".json"));
+            File.WriteAllText(path, source);
+            Assert.Throws<InvalidOperationException>(() => _server.CreateRoom(new RunOptions("Schedule", "ИС", 15)));
+            Assert.Equal(source, File.ReadAllText(path));
+            File.WriteAllText(Path.Combine(_server.TestsFolderPath, "schedule_1.json"), source);
+            _server.CreateRoom(new RunOptions("schedule_1", "ИС", 15));
+            Assert.Equal(3, _server.GetRoom()!.State.Questions);
+        }
+
+        [Fact]
         public async Task EditingSourceAfterOpeningRoomDoesNotChangeQuestionsOrGrading()
         {
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
-            var replacement = new[] { new Question { Text = "Другой", Options = new() { "А", "Б" } } };
+            var replacement = new[] { new Question { Text = "Другой", Options = new() { "А", "Б" }, CorrectAnswerIndex = 0 } };
             File.WriteAllText(Path.Combine(_server.TestsFolderPath, TestName + ".json"),
                 JsonSerializer.Serialize(replacement));
             _server.LoadAllTests();

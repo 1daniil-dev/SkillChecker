@@ -1,37 +1,31 @@
-﻿using System.Globalization;
-using System.Windows;
+﻿using System.Windows;
 using SkillChecker.Common.Models;
-using SkillChecker.Teacher.ViewModels;
 
 namespace SkillChecker.Teacher.Views
 {
     public partial class TestSettingsWindow : Window
     {
-        private TeacherViewModel _viewModel;
-        private string _testName;
+        private readonly Action<TestSettings?> _apply;
+        private readonly DateTime? _startTime;
 
-        public TestSettingsWindow(TeacherViewModel viewModel, string testName)
+        public TestSettingsWindow(string testName, TestSettings? settings, Action<TestSettings?> apply)
         {
             InitializeComponent();
-            _viewModel = viewModel;
-            _testName = testName;
+            _apply = apply;
+            _startTime = settings?.StartTime;
             TestNameText.Text = testName;
-            LoadSettings();
-        }
-
-        private void LoadSettings()
-        {
-            TestSettings? settings = _viewModel.GetTestSettingsFor(_testName);
             ResetButton.IsEnabled = settings != null;
             if (settings == null)
             {
                 return;
             }
 
-            if (settings.TimeMinutes > 0)
+            if (settings.TimeMinutes != 0)
             {
                 LimitToggle.IsChecked = true;
                 LimitBox.Text = settings.TimeMinutes.ToString();
+                if (!TestSettings.IsValidLimit(settings.TimeMinutes))
+                    ErrorText.Text = $"Исправьте лимит на 1–{TestSettings.MaxMinutes} минут или отключите его.";
             }
             VisibleBox.IsChecked = settings.Visible;
         }
@@ -40,33 +34,33 @@ namespace SkillChecker.Teacher.Views
         {
             ErrorText.Text = "";
 
-            DateTime? startTime = _viewModel.GetTestSettingsFor(_testName)?.StartTime;
             int minutes = 0;
             string limitText = LimitBox.Text.Trim();
             if (LimitToggle.IsChecked == true)
             {
-                if (!int.TryParse(limitText, out minutes) || minutes <= 0)
+                if (!int.TryParse(limitText, out minutes) || !TestSettings.IsValidLimit(minutes))
                 {
-                    ErrorText.Text = "Введите целое число минут больше нуля";
+                    ErrorText.Text = $"Введите целое число минут от 1 до {TestSettings.MaxMinutes}.";
+                    LimitBox.Focus();
                     return;
                 }
             }
 
             bool visible = VisibleBox.IsChecked == true;
 
-            _viewModel.SaveSettingsForTest(_testName, startTime, minutes, visible);
+            _apply(new TestSettings { StartTime = _startTime, TimeMinutes = minutes, Visible = visible });
             DialogResult = true;
             Close();
         }
 
         private void Remove_Click(object sender, RoutedEventArgs e)
         {
-            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Сбросить настройки теста «" + _testName + "»? Будут сброшены длительность и параметры по умолчанию.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Сбросить настройки теста «" + TestNameText.Text + "»? Будут сброшены длительность и параметры по умолчанию.", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
                 return;
             }
-            _viewModel.RemoveSettingsForTest(_testName);
+            _apply(null);
             DialogResult = true;
             Close();
         }

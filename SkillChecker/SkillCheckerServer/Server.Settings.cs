@@ -17,19 +17,15 @@ namespace SkillCheckerServer
                 string[] files = Directory.GetFiles(_testsFolder, "*.json");
                 for (int i = 0; i < files.Length; i++)
                 {
-                    string fileName = Path.GetFileName(files[i]);
-                    if (fileName == "test_settings.json" || fileName == "schedule.json") continue;
+                    string name = Path.GetFileNameWithoutExtension(files[i]);
+                    if (!TestNameRules.IsValid(name)) continue;
 
                     try
                     {
                         string json = File.ReadAllText(files[i], Encoding.UTF8);
-                        List<Question>? questions = JsonSerializer.Deserialize<List<Question>>(json);
-                        if (questions != null && questions.Count > 0)
-                        {
-                            string name = Path.GetFileNameWithoutExtension(files[i]);
-                            _tests[name] = questions;
-                            Log("Загружен тест: " + name + " (" + questions.Count + " вопросов)");
-                        }
+                        var questions = TestDocument.ReadQuestions(json);
+                        _tests[name] = questions;
+                        Log("Загружен тест: " + name + " (" + questions.Count + " вопросов)");
                     }
                     catch (Exception ex)
                     {
@@ -156,10 +152,9 @@ namespace SkillCheckerServer
         {
             lock (_stateLock)
             {
-                if (timeMinutes < 0)
-                {
-                    timeMinutes = 0;
-                }
+                if (!TestSettings.IsValidDuration(timeMinutes))
+                    throw new ArgumentOutOfRangeException(nameof(timeMinutes),
+                        $"Укажите длительность от 0 до {TestSettings.MaxMinutes} минут.");
 
                 TestSettings settings;
                 if (_testSettings.ContainsKey(testName))
@@ -202,8 +197,7 @@ namespace SkillCheckerServer
                 int testFileCount = 0;
                 for (int i = 0; i < files.Length; i++)
                 {
-                    string fileName = Path.GetFileName(files[i]);
-                    if (fileName != "test_settings.json" && fileName != "schedule.json") testFileCount++;
+                    if (TestNameRules.IsValid(Path.GetFileNameWithoutExtension(files[i]))) testFileCount++;
                 }
                 if (testFileCount != _tests.Count)
                 {

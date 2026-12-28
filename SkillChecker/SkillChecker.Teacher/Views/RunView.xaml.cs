@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using SkillChecker.Common.Models;
 using SkillChecker.Common.Protocol;
 using SkillChecker.Teacher.Models;
 
@@ -68,7 +69,8 @@ namespace SkillChecker.Teacher.Views
         {
             if (!int.TryParse(Minutes.Text, out int limit)) limit = 30;
             int delta = ((Button)sender).Tag?.ToString() == "1" ? 1 : -1;
-            Minutes.Text = Math.Clamp(Math.Clamp(limit, 1, 1440) + delta, 1, 1440).ToString();
+            int current = Math.Clamp(limit, 1, TestSettings.MaxMinutes);
+            Minutes.Text = Math.Clamp(current + delta, 1, TestSettings.MaxMinutes).ToString();
         }
 
         private void Pick(object sender, SelectionChangedEventArgs e)
@@ -120,9 +122,9 @@ namespace SkillChecker.Teacher.Views
             else
             {
                 if (Tests.SelectedItem is not TestInfo test || string.IsNullOrWhiteSpace(Group.Text) ||
-                    !int.TryParse(Minutes.Text, out int limit) || limit is < 1 or > 1440)
+                    !int.TryParse(Minutes.Text, out int limit) || !TestSettings.IsValidLimit(limit))
                 {
-                    Error.Text = "Выберите тест, укажите группу и длительность от 1 до 1440 минут."; return;
+                    Error.Text = $"Выберите тест, укажите группу и длительность от 1 до {TestSettings.MaxMinutes} минут."; return;
                 }
                 options = new RunOptions(test.Name, Group.Text.Trim(), limit, start, Late.IsChecked == true,
                     Full.IsChecked == true, Review.IsChecked == true);

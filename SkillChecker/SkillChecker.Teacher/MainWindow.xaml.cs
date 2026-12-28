@@ -160,7 +160,11 @@ namespace SkillChecker.Teacher
 
         private void OpenSettings(string testName)
         {
-            TestSettingsWindow window = new TestSettingsWindow(_viewModel, testName);
+            var window = new TestSettingsWindow(testName, _viewModel.GetTestSettingsFor(testName), settings =>
+            {
+                if (settings == null) _viewModel.RemoveSettingsForTest(testName);
+                else _viewModel.SaveSettingsForTest(testName, settings.StartTime, settings.TimeMinutes, settings.Visible);
+            });
             window.Owner = this;
             window.ShowDialog();
         }

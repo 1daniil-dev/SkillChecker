@@ -155,7 +155,7 @@ namespace SkillChecker.Teacher.Views
                 ErrorText.Text = "Введите название теста";
                 return;
             }
-            if (!IsValidName(name))
+            if (!TestNameRules.IsValid(name))
             {
                 NameBox.Focus();
                 ErrorText.Text = "Название недопустимо. Выберите другое название теста.";
@@ -213,20 +213,6 @@ namespace SkillChecker.Teacher.Views
             Close();
         }
 
-        private bool IsValidName(string name)
-        {
-            char[] invalid = Path.GetInvalidFileNameChars();
-            if (name.IndexOfAny(invalid) >= 0)
-            {
-                return false;
-            }
-            if (name.Equals("test_settings", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-            return true;
-        }
-
         private string ValidateQuestion(EditorQuestion question, int number)
         {
             if (question.Text.Trim().Length == 0)
@@ -254,6 +240,9 @@ namespace SkillChecker.Teacher.Views
                     return "Вопрос " + number + ": заполните все варианты ответа";
                 }
             }
+
+            if (TestDocument.HasDuplicateOptions(question.Options.Select(option => option.Text)))
+                return $"Вопрос {number}: варианты ответа должны различаться.";
 
             int correctCount = 0;
             for (int i = 0; i < question.Options.Count; i++)

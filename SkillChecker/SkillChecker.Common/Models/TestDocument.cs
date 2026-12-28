@@ -17,26 +17,52 @@ namespace SkillChecker.Common.Models
                 : document.RootElement.Deserialize<TestDocument>(options);
             if (test?.Questions == null || test.Questions.Count == 0)
                 throw new JsonException("В файле нет вопросов.");
-            if (test.Settings?.TimeMinutes is < 0 or > 1440)
-                throw new JsonException("Укажите длительность от 0 до 1440 минут.");
+            if (test.Settings != null && !TestSettings.IsValidDuration(test.Settings.TimeMinutes))
+                throw new JsonException($"Укажите длительность от 0 до {TestSettings.MaxMinutes} минут.");
             if (test.Settings?.StartTime is DateTime start)
                 test.Settings.StartTime = start.Kind == DateTimeKind.Unspecified
                     ? DateTime.SpecifyKind(start, DateTimeKind.Local)
                     : start.ToLocalTime();
-            foreach (var q in test.Questions)
+            ValidateQuestions(test.Questions);
+            return test;
+        }
+
+        public static List<Question> ReadQuestions(string json)
+        {
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var questions = JsonSerializer.Deserialize<List<Question>>(json, options);
+            if (questions == null || questions.Count == 0)
+                throw new JsonException("В файле нет вопросов.");
+            ValidateQuestions(questions);
+            return questions;
+        }
+
+        public static bool HasDuplicateOptions(IEnumerable<string> options)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            return options.Any(option => !seen.Add(option.Trim()));
+        }
+
+        private static void ValidateQuestions(List<Question> questions)
+        {
+            for (int i = 0; i < questions.Count; i++)
             {
+                var q = questions[i];
+                if (q?.Type == QuestionTypes.Single && q.CorrectAnswerIndex < 0)
+                    throw new JsonException($"Вопрос {i + 1}: укажите правильный вариант ответа.");
                 if (q == null || string.IsNullOrWhiteSpace(q.Text) || q.Options == null ||
                     q.CorrectAnswerIndices == null || q.AcceptableAnswers == null ||
                     q.Type is not (QuestionTypes.Single or QuestionTypes.Multiple or QuestionTypes.Text) ||
                     (q.Type != QuestionTypes.Text && q.Options.Count < 2) || q.Options.Any(string.IsNullOrWhiteSpace) ||
-                    q.Type == QuestionTypes.Single && (q.CorrectAnswerIndex < 0 || q.CorrectAnswerIndex >= q.Options.Count) ||
+                    q.Type == QuestionTypes.Single && q.CorrectAnswerIndex >= q.Options.Count ||
                     q.Type == QuestionTypes.Multiple && (q.CorrectAnswerIndices.Count == 0 ||
                         new HashSet<int>(q.CorrectAnswerIndices).Count != q.CorrectAnswerIndices.Count ||
                         q.CorrectAnswerIndices.Any(i => i < 0 || i >= q.Options.Count)) ||
                     q.Type == QuestionTypes.Text && (q.AcceptableAnswers.Count == 0 || q.AcceptableAnswers.Any(string.IsNullOrWhiteSpace)))
-                    throw new JsonException("Проверьте формулировку вопроса и правильные ответы.");
+                    throw new JsonException($"Вопрос {i + 1}: проверьте формулировку и правильные ответы.");
+                if (q.Type != QuestionTypes.Text && HasDuplicateOptions(q.Options))
+                    throw new JsonException($"Вопрос {i + 1}: варианты ответа должны различаться.");
             }
-            return test;
         }
     }
 }
