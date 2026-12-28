@@ -95,6 +95,19 @@ namespace SkillChecker.Tests
         }
 
         [Fact]
+        public void ReservedScheduleFileIsPreservedButCannotStartARoom()
+        {
+            string path = Path.Combine(_server.TestsFolderPath, "Schedule.json");
+            string source = File.ReadAllText(Path.Combine(_server.TestsFolderPath, TestName + ".json"));
+            File.WriteAllText(path, source);
+            Assert.Throws<InvalidOperationException>(() => _server.CreateRoom(new RunOptions("Schedule", "ИС", 15)));
+            Assert.Equal(source, File.ReadAllText(path));
+            File.WriteAllText(Path.Combine(_server.TestsFolderPath, "schedule_1.json"), source);
+            _server.CreateRoom(new RunOptions("schedule_1", "ИС", 15));
+            Assert.Equal(3, _server.GetRoom()!.State.Questions);
+        }
+
+        [Fact]
         public async Task EditingSourceAfterOpeningRoomDoesNotChangeQuestionsOrGrading()
         {
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));

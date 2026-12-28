@@ -46,6 +46,8 @@ namespace SkillChecker.Desktop.Tests
         [Theory]
         [InlineData("  ", "Введите название")]
         [InlineData("TeSt_SeTtiNGs", "недопустимо")]
+        [InlineData("ScHeDuLe", "недопустимо")]
+        [InlineData("NUL.txt", "недопустимо")]
         [InlineData("тест/номер", "недопустимо")]
         public Task InvalidNameDoesNotWriteFile(string name, string message) => WithEditor(editor =>
         {
