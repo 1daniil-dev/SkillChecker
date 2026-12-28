@@ -61,6 +61,18 @@ namespace SkillChecker.Desktop.Tests
         [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_socket")]
         private static extern ref TcpClient? Socket(ProtocolClient client);
 
+        // Имитируем уже запущенный поиск, чтобы перезапуск не отправлял UDP в локальную сеть.
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_search")]
+        private static extern ref CancellationTokenSource? Search(MainViewModel student);
+
+        public void WithoutDiscovery(Action action)
+        {
+            using var search = new CancellationTokenSource();
+            Search(Student) = search;
+            try { action(); }
+            finally { Search(Student) = null; }
+        }
+
         public void BreakConnection() => Socket(Client(Service(Student))!)!.Dispose();
 
         public void RotateLessonCode()
