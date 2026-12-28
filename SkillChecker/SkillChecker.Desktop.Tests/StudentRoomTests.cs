@@ -114,8 +114,10 @@ namespace SkillChecker.Desktop.Tests
             Assert.Single(db.Results);
         });
 
-        [Fact]
-        public Task LostReplyIsConfirmedAutomaticallyWithoutEarlyReview() => _wpf.RunAsync(async () =>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public Task LostReplyIsConfirmedAutomaticallyWithoutEarlyReview(bool changeCode) => _wpf.RunAsync(async () =>
         {
             using var session = new StudentSession();
             await JoinAsync(session, new RunOptions(StudentSession.TestName, "ИС", 15));
@@ -126,7 +128,9 @@ namespace SkillChecker.Desktop.Tests
             int notifications = 0;
             session.Server.ResultSubmitted += (_, _) =>
             {
-                if (Interlocked.Increment(ref notifications) == 1) session.BreakConnection();
+                if (Interlocked.Increment(ref notifications) != 1) return;
+                if (changeCode) session.RotateLessonCode();
+                session.BreakConnection();
             };
             student.SubmitCommand.Execute(null);
             await session.UntilAsync(() => student.SubmissionPending && !student.Busy);
@@ -141,8 +145,13 @@ namespace SkillChecker.Desktop.Tests
             await session.UntilAsync(() => student.ResultItems.Count == 3);
             Assert.True(student.ResultItems[0].IsCorrect);
             Assert.Equal(1, notifications);
+            Assert.True(Assert.Single(session.Server.Monitor.Snapshot()).Completed);
+            var participant = Assert.Single(session.Server.GetRoom()!.Members);
             using var db = new AppDbContext(session.Server.DbPath);
-            Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);
+            var work = Assert.Single(db.Results);
+            Assert.Equal(participant.Id, work.ParticipantId);
+            Assert.Equal(1, work.CorrectAnswers);
+            Assert.Single(System.IO.Directory.GetFiles(session.Server.ResultsFolderPath, "*.json"));
         });
     }
 }
