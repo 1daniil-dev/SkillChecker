@@ -23,20 +23,38 @@ namespace SkillChecker.Common.Models
                 test.Settings.StartTime = start.Kind == DateTimeKind.Unspecified
                     ? DateTime.SpecifyKind(start, DateTimeKind.Local)
                     : start.ToLocalTime();
-            foreach (var q in test.Questions)
+            ValidateQuestions(test.Questions);
+            return test;
+        }
+
+        public static List<Question> ReadQuestions(string json)
+        {
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var questions = JsonSerializer.Deserialize<List<Question>>(json, options);
+            if (questions == null || questions.Count == 0)
+                throw new JsonException("В файле нет вопросов.");
+            ValidateQuestions(questions);
+            return questions;
+        }
+
+        private static void ValidateQuestions(List<Question> questions)
+        {
+            for (int i = 0; i < questions.Count; i++)
             {
+                var q = questions[i];
+                if (q?.Type == QuestionTypes.Single && q.CorrectAnswerIndex < 0)
+                    throw new JsonException($"Вопрос {i + 1}: укажите правильный вариант ответа.");
                 if (q == null || string.IsNullOrWhiteSpace(q.Text) || q.Options == null ||
                     q.CorrectAnswerIndices == null || q.AcceptableAnswers == null ||
                     q.Type is not (QuestionTypes.Single or QuestionTypes.Multiple or QuestionTypes.Text) ||
                     (q.Type != QuestionTypes.Text && q.Options.Count < 2) || q.Options.Any(string.IsNullOrWhiteSpace) ||
-                    q.Type == QuestionTypes.Single && (q.CorrectAnswerIndex < 0 || q.CorrectAnswerIndex >= q.Options.Count) ||
+                    q.Type == QuestionTypes.Single && q.CorrectAnswerIndex >= q.Options.Count ||
                     q.Type == QuestionTypes.Multiple && (q.CorrectAnswerIndices.Count == 0 ||
                         new HashSet<int>(q.CorrectAnswerIndices).Count != q.CorrectAnswerIndices.Count ||
                         q.CorrectAnswerIndices.Any(i => i < 0 || i >= q.Options.Count)) ||
                     q.Type == QuestionTypes.Text && (q.AcceptableAnswers.Count == 0 || q.AcceptableAnswers.Any(string.IsNullOrWhiteSpace)))
-                    throw new JsonException("Проверьте формулировку вопроса и правильные ответы.");
+                    throw new JsonException($"Вопрос {i + 1}: проверьте формулировку и правильные ответы.");
             }
-            return test;
         }
     }
 }

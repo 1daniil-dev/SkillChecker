@@ -98,7 +98,7 @@ namespace SkillChecker.Tests
         public async Task EditingSourceAfterOpeningRoomDoesNotChangeQuestionsOrGrading()
         {
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
-            var replacement = new[] { new Question { Text = "Другой", Options = new() { "А", "Б" } } };
+            var replacement = new[] { new Question { Text = "Другой", Options = new() { "А", "Б" }, CorrectAnswerIndex = 0 } };
             File.WriteAllText(Path.Combine(_server.TestsFolderPath, TestName + ".json"),
                 JsonSerializer.Serialize(replacement));
             _server.LoadAllTests();

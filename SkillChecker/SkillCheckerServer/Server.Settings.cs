@@ -23,13 +23,10 @@ namespace SkillCheckerServer
                     try
                     {
                         string json = File.ReadAllText(files[i], Encoding.UTF8);
-                        List<Question>? questions = JsonSerializer.Deserialize<List<Question>>(json);
-                        if (questions != null && questions.Count > 0)
-                        {
-                            string name = Path.GetFileNameWithoutExtension(files[i]);
-                            _tests[name] = questions;
-                            Log("Загружен тест: " + name + " (" + questions.Count + " вопросов)");
-                        }
+                        var questions = TestDocument.ReadQuestions(json);
+                        string name = Path.GetFileNameWithoutExtension(files[i]);
+                        _tests[name] = questions;
+                        Log("Загружен тест: " + name + " (" + questions.Count + " вопросов)");
                     }
                     catch (Exception ex)
                     {

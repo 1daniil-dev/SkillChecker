@@ -465,16 +465,14 @@ namespace SkillChecker.Teacher.ViewModels
                 try
                 {
                     string json = File.ReadAllText(files[i], Encoding.UTF8);
-                    JsonSerializerOptions options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                    List<Question>? questions = JsonSerializer.Deserialize<List<Question>>(json, options);
-                    if (questions != null)
-                    {
-                        info.QuestionCount = questions.Count;
-                    }
+                    info.QuestionCount = TestDocument.ReadQuestions(json).Count;
                 }
-                catch
+                catch (Exception ex)
                 {
-                    info.QuestionCount = 0;
+                    info.StatusText = "Ошибка";
+                    info.DetailsText = ex.Message;
+                    Tests.Add(info);
+                    continue;
                 }
 
                 TestSettings? settingsItem;
