@@ -1,5 +1,4 @@
-﻿using System.Runtime.CompilerServices;
-using System.Windows;
+﻿using System.Windows;
 using SkillChecker.Data;
 using SkillChecker.ViewModels;
 
@@ -12,24 +11,6 @@ namespace SkillChecker.Desktop.Tests
 
         public StudentRestartTests(WpfThread wpf) => _wpf = wpf;
 
-        // Имитируем уже запущенный поиск, чтобы перезапуск не отправлял UDP в локальную сеть.
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_search")]
-        private static extern ref CancellationTokenSource? Search(MainViewModel student);
-
-        private static void Restart(MainViewModel student)
-        {
-            using var search = new CancellationTokenSource();
-            Search(student) = search;
-            try
-            {
-                student.RestartCommand.Execute(null);
-            }
-            finally
-            {
-                Search(student) = null;
-            }
-        }
-
         [Fact]
         public Task RestartWhileWaitingReturnsToLoginWithoutSubmission() => _wpf.RunAsync(async () =>
         {
@@ -40,7 +21,7 @@ namespace SkillChecker.Desktop.Tests
             student.SelectTestCardCommand.Execute(StudentSession.TestName);
             Assert.Equal(AppState.Wait, student.AppState);
             Assert.False(student.StartFromWaitCommand.CanExecute(null));
-            Restart(student);
+            session.WithoutDiscovery(() => student.RestartCommand.Execute(null));
             Assert.Equal(AppState.Auth, student.AppState);
             Assert.False(student.IsConnected);
             Assert.Empty(student.SelectedTestName);
@@ -67,7 +48,7 @@ namespace SkillChecker.Desktop.Tests
             await session.UntilAsync(() => student.AppState == AppState.Result && !student.Busy);
             Assert.True(student.ResultItems[2].IsCorrect);
 
-            Restart(student);
+            session.WithoutDiscovery(() => student.RestartCommand.Execute(null));
             Assert.Equal(AppState.Auth, student.AppState);
             Assert.False(student.IsConnected);
             Assert.Empty(student.SelectedTestName);

@@ -38,6 +38,21 @@ namespace SkillChecker.Desktop.Tests
         }
 
         [Fact]
+        public Task AbandoningGroupWorkAsksOnlyOnce() => _wpf.RunAsync(async () =>
+        {
+            using var session = new StudentSession();
+            await JoinAsync(session, new RunOptions(StudentSession.TestName, "ИС", 15));
+            await StartAsync(session);
+            var student = session.Student;
+            session.WithoutDiscovery(() =>
+                ExitDialog.Check(() => student.CancelTestCommand.Execute(null), true, "Выйти без сдачи"));
+            Assert.Equal(AppState.Auth, student.AppState);
+            Assert.False(student.IsConnected);
+            using var db = new AppDbContext(session.Server.DbPath);
+            Assert.Empty(db.Results);
+        });
+
+        [Fact]
         public Task ChangingScheduleUpdatesWaitingCardAndManualStartOpensFirstQuestion() => _wpf.RunAsync(async () =>
         {
             using var session = new StudentSession();

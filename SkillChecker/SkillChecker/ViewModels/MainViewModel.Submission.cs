@@ -102,12 +102,29 @@ namespace SkillChecker.ViewModels
             OnPropertyChanged(nameof(RetryVisibility));
         }
 
-        public bool ConfirmLeaving()
+        public bool ConfirmLeaving(string action = "Выйти")
         {
-            if (!SubmissionPending) return true;
-            return SkillChecker.Desktop.NoticeWindow.Present(
-                "Сервер ещё не подтвердил сдачу. При выходе несохранённые ответы могут быть потеряны. Всё равно выйти?",
-                "Сдача не подтверждена", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+            if (!SubmissionPending && AppState is not (AppState.Testing or AppState.Review)) return true;
+
+            var state = AppState;
+            var dialog = SubmissionPending
+                ? Desktop.NoticeWindow.CreateExit("Сдача не подтверждена",
+                    "Сервер ещё не подтвердил получение работы. При выходе ответы могут быть потеряны.",
+                    action, "Остаться")
+                : Desktop.NoticeWindow.CreateExit("Выйти из тестирования?",
+                    "Ваша работа ещё не сдана.\nПри выходе все ответы будут потеряны.",
+                    action, "Продолжить работу");
+
+            // Во время диалога таймер может запустить сдачу, а сервер — подтвердить её.
+            void OnStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+            {
+                if (dialog.IsVisible && (args.PropertyName == nameof(SubmissionPending) || AppState != state))
+                    dialog.Close();
+            }
+
+            PropertyChanged += OnStateChanged;
+            try { return dialog.ShowDialog() == true; }
+            finally { PropertyChanged -= OnStateChanged; }
         }
     }
 }

@@ -308,31 +308,24 @@ namespace SkillChecker.ViewModels
 
         private void ExecuteCancelTest(object? parameter)
         {
-            MessageBoxResult result = SkillChecker.Desktop.NoticeWindow.Present(
-                "Вы уверены? Ответы не будут сохранены.",
-                "Выход из теста",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
-
-            if (result == MessageBoxResult.Yes && AppState != AppState.Result)
+            if (AppState is not (AppState.Testing or AppState.Review) || !ConfirmLeaving("Выйти без сдачи"))
+                return;
+            if (_run != null)
             {
-                if (_run != null)
-                {
-                    ExecuteRestart(null);
-                    return;
-                }
-                _testTimer.Stop();
-                _selectedAnswers = new List<List<int>>();
-                _textAnswers = new List<string>();
-                _currentQuestionIndex = 0;
-                SelectedOptionIndex = -1;
-                CurrentMultipleSelected = new List<int>();
-                CurrentTextAnswer = "";
-                SelectedTestName = "";
-                TimerVisibility = Visibility.Collapsed;
-                TimerText = "";
-                AppState = AppState.Auth;
+                Restart();
+                return;
             }
+            _testTimer.Stop();
+            _selectedAnswers = new List<List<int>>();
+            _textAnswers = new List<string>();
+            _currentQuestionIndex = 0;
+            SelectedOptionIndex = -1;
+            CurrentMultipleSelected = new List<int>();
+            CurrentTextAnswer = "";
+            SelectedTestName = "";
+            TimerVisibility = Visibility.Collapsed;
+            TimerText = "";
+            AppState = AppState.Auth;
         }
     }
 }

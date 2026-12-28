@@ -282,9 +282,13 @@ namespace SkillChecker.ViewModels
             }
         }
 
-        private async void ExecuteRestart(object? parameter)
+        private void ExecuteRestart(object? parameter)
         {
-            if (Busy || !ConfirmLeaving()) return;
+            if (!Busy && ConfirmLeaving("Начать заново")) Restart();
+        }
+
+        private async void Restart()
+        {
             ClearSubmission();
             if (AppState == AppState.Wait && _run != null)
             {

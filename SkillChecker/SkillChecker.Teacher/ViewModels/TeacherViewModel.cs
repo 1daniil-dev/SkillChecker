@@ -295,6 +295,8 @@ namespace SkillChecker.Teacher.ViewModels
         }
         public string TestsFolderPath { get => _server.TestsFolderPath; }
 
+        public ShutdownStatus? GetShutdownStatus() => IsServerRunning ? _server.GetShutdownStatus() : null;
+
         public void Stop()
         {
             _scheduleTimer.Stop();
