@@ -6,6 +6,8 @@ namespace SkillCheckerServer
 {
     public sealed record RoomMember(Guid Id, string Name, string Group, double? Score, string? File = null);
     public sealed record RoomSnapshot(RunState State, RunOptions Options, List<RoomMember> Members);
+    public sealed record ShutdownStatus(RunOptions? Room, RunStage? Stage, int Participants, int Submitted,
+        int OpenTests, int IndependentAttempts);
 
     public partial class Server
     {
@@ -73,6 +75,24 @@ namespace SkillCheckerServer
                 action(_run, now);
                 SaveRoster();
                 SettingsChanged?.Invoke();
+            }
+        }
+
+        public ShutdownStatus? GetShutdownStatus()
+        {
+            lock (_stateLock)
+            {
+                var now = DateTimeOffset.UtcNow;
+                var room = _run;
+                if (room?.Stage == RunStage.Finished && !room.Members.Any(id => room.CanSubmit(id, now)))
+                    room = null;
+
+                int open = _access?.Count ?? 0;
+                // После закрытия доступа ранее начатые работы ещё можно сдать.
+                int attempts = _independent.Values.Count(a => a.Deadline == null || a.Deadline >= now);
+                if (room == null && open == 0 && attempts == 0) return null;
+                return new ShutdownStatus(room?.Options, room?.Stage, room?.Members.Count() ?? 0,
+                    room?.Members.Count(_grades.ContainsKey) ?? 0, open, attempts);
             }
         }
 

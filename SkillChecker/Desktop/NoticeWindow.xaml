@@ -10,7 +10,21 @@
             <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="21" TextWrapping="Wrap"/>
         </DockPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="310">
-            <TextBlock x:Name="Description" FontSize="15" TextWrapping="Wrap" LineHeight="22"/>
+            <StackPanel>
+                <TextBlock x:Name="Description" FontSize="15" TextWrapping="Wrap" LineHeight="22"/>
+                <ItemsControl x:Name="Details" FontSize="15">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold" Text="{Binding Value}"/>
+                                <TextBlock Text="{Binding Key}" TextWrapping="Wrap"/>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="Consequence" Visibility="Collapsed" Margin="0,16,0,0"
+                           FontSize="15" TextWrapping="Wrap" LineHeight="22"/>
+            </StackPanel>
         </ScrollViewer>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button x:Name="Cancel" MinWidth="94" IsCancel="True" Margin="0,0,10,0" Content="Нет"/>

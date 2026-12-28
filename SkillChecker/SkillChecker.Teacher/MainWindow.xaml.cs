@@ -183,6 +183,13 @@ namespace SkillChecker.Teacher
             }
         }
 
+        protected override void OnClosing(CancelEventArgs e)
+        {
+            base.OnClosing(e);
+            if (!e.Cancel && !ServerExitDialog.Confirm(_viewModel.GetShutdownStatus))
+                e.Cancel = true;
+        }
+
         protected override void OnClosed(EventArgs e)
         {
             _viewModel.Stop();
