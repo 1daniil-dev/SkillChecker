@@ -12,6 +12,51 @@ namespace SkillChecker.Desktop.Tests
 
         public StudentRecoveryTests(WpfThread wpf) => _wpf = wpf;
 
+        [Fact]
+        public Task IndependentWorkSurvivesCodeChangeAfterAccessCloses() => _wpf.RunAsync(async () =>
+        {
+            using var session = new StudentSession();
+            session.Server.OpenAccess(new[] { StudentSession.TestName });
+            session.Server.SaveTestSettings(StudentSession.TestName, null, 15, true);
+            await session.StartAsync();
+            var student = session.Student;
+            student.ToggleOptionCommand.Execute(1);
+            student.FlagCommand.Execute(null);
+            student.NextQuestionCommand.Execute(null);
+            student.ToggleOptionCommand.Execute(0);
+            student.ToggleOptionCommand.Execute(2);
+            student.NextQuestionCommand.Execute(null);
+            student.CurrentTextAnswer = "Рим";
+
+            session.Server.OpenAccess(Array.Empty<string>());
+            session.RotateLessonCode();
+            bool lost = false;
+            student.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(student.ConnectionNotice) && student.ConnectionNotice.Length > 0)
+                    lost = true;
+            };
+            session.BreakConnection();
+            await session.UntilAsync(() => lost && student.ConnectionNotice.Length == 0);
+
+            Assert.Equal(AppState.Testing, student.AppState);
+            Assert.Equal(3, student.QuestionNumber);
+            Assert.Equal("Рим", student.CurrentTextAnswer);
+            Assert.True(student.ReviewItems[0].IsFlagged);
+            Assert.Equal(Visibility.Visible, student.TimerVisibility);
+            student.ReviewCommand.Execute(null);
+            Assert.All(student.ReviewItems, item => Assert.True(item.IsAnswered));
+            student.SubmitCommand.Execute(null);
+            await session.UntilAsync(() => student.AppState == AppState.Result && !student.Busy);
+            Assert.False(student.SubmissionPending);
+            Assert.Equal("100%", student.ResultScore);
+            Assert.True(Assert.Single(session.Server.Monitor.Snapshot()).Completed);
+            using var db = new AppDbContext(session.Server.DbPath);
+            var work = Assert.Single(db.Results);
+            Assert.Null(work.RunId);
+            Assert.Equal(3, work.CorrectAnswers);
+        });
+
         [Theory]
         [InlineData(true)]
         [InlineData(false)]

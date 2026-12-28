@@ -17,6 +17,7 @@ namespace SkillChecker.Common.Protocol
         private ChannelReader<ProtocolMessage>? _responses;
         private bool _monitoring;
         private volatile StudentProgress? _progress;
+        private SessionTicket? _ticket;
 
         public void SetProgress(StudentProgress progress) => _progress = progress;
         private string _status = "";
@@ -45,23 +46,10 @@ namespace SkillChecker.Common.Protocol
                     _socket = new TcpClient();
                     await _socket.ConnectAsync(_host, _port, timeout.Token).ConfigureAwait(false);
                     _stream = await SecureChannel.ConnectAsync(_socket.GetStream(), _host, _fingerprint, timeout.Token).ConfigureAwait(false);
-                    if (_code != null)
-                    {
-                        var hello = ProtocolMessage.Request(ProtocolMessage.Hello, LessonHandshake.Mode);
-                        await hello.SendAsync(_stream, timeout.Token).ConfigureAwait(false);
-                        var challenge = await ProtocolMessage.ReadAsync(_stream, timeout.Token).ConfigureAwait(false);
-                        if (challenge.Response<string>(hello, "JOIN") != LessonHandshake.Mode)
-                            throw new ProtocolException("Сервер не поддерживает вход по коду.");
-                        await LessonHandshake.VerifyAsync(_stream, hello, _code, _fingerprint, false, timeout.Token).ConfigureAwait(false);
-                        var accepted = await ProtocolMessage.ReadAsync(_stream, timeout.Token).ConfigureAwait(false);
-                        if (!accepted.Response<bool>(hello, ProtocolMessage.Hello))
-                            throw new ProtocolException("Вход не подтверждён.");
-                    }
+                    await AuthenticateAsync(_stream, timeout.Token).ConfigureAwait(false);
                     var responses = Channel.CreateBounded<ProtocolMessage>(1);
                     _responses = responses.Reader;
                     _ = ReceiveAsync(_stream, responses.Writer);
-                    if (_code == null)
-                        await ExchangeAsync<bool>(ProtocolMessage.Hello, true, ProtocolMessage.Hello, timeout.Token).ConfigureAwait(false);
                     if (type != ProtocolMessage.Ping && _progress is StudentProgress current)
                         await ExchangeAsync<bool>(ProtocolMessage.Ping, current, ProtocolMessage.Ping, timeout.Token).ConfigureAwait(false);
                     if (!_monitoring)
@@ -89,6 +77,31 @@ namespace SkillChecker.Common.Protocol
                 if (_stop.IsCancellationRequested) Disconnect();
                 _gate.Release();
             }
+        }
+
+        private async Task AuthenticateAsync(SslStream stream, CancellationToken token)
+        {
+            var hello = ProtocolMessage.Request(ProtocolMessage.Hello, _code == null ? true : LessonHandshake.Mode)
+                with { Ticket = _ticket };
+            await hello.SendAsync(stream, token).ConfigureAwait(false);
+            var reply = await ProtocolMessage.ReadAsync(stream, token).ConfigureAwait(false);
+            if (_ticket != null && reply.Type == ProtocolMessage.Resumed)
+            {
+                if (!reply.Response<bool>(hello, ProtocolMessage.Resumed))
+                    throw new ProtocolException("Не удалось восстановить сеанс.");
+                return;
+            }
+
+            if (_code != null)
+            {
+                if (reply.Response<string>(hello, "JOIN") != LessonHandshake.Mode)
+                    throw new ProtocolException("Сервер не поддерживает вход по коду.");
+                await LessonHandshake.VerifyAsync(stream, hello, _code, _fingerprint, false, token).ConfigureAwait(false);
+                reply = await ProtocolMessage.ReadAsync(stream, token).ConfigureAwait(false);
+            }
+            if (!reply.Response<bool>(hello, ProtocolMessage.Hello))
+                throw new ProtocolException("Вход не подтверждён.");
+            _ticket = null;
         }
 
         private async Task ReceiveAsync(SslStream stream, ChannelWriter<ProtocolMessage> responses)
@@ -127,7 +140,11 @@ namespace SkillChecker.Common.Protocol
             {
                 throw new IOException("Сервер закрыл соединение.", ex);
             }
-            return reply.Response<T>(request, expected);
+            var result = reply.Response<T>(request, expected);
+            if (type == ProtocolMessage.Ping && payload is StudentProgress progress &&
+                reply.Ticket is { } ticket && ticket.SessionId == progress.SessionId)
+                _ticket = ticket;
+            return result;
         }
 
         private void SetStatus(string status)

@@ -63,6 +63,16 @@ namespace SkillChecker.Desktop.Tests
 
         public void BreakConnection() => Socket(Client(Service(Student))!)!.Dispose();
 
+        public void RotateLessonCode()
+        {
+            string? previous = Server.Lesson.Code;
+            Server.Lesson.SetRequired(false);
+            do
+            {
+                Server.Lesson.SetRequired(true);
+            } while (Server.Lesson.Code == previous);
+        }
+
         public void RestartWithoutCode(int port)
         {
             Server = new Server(port, _root, IPAddress.Loopback);
