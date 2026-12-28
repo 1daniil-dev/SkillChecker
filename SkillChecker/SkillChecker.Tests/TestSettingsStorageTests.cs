@@ -21,7 +21,22 @@ namespace SkillChecker.Tests
         private Server Reopen() => new Server(0, _root, IPAddress.Loopback);
 
         [Theory]
+        [InlineData(-1)]
+        [InlineData(1441)]
+        [InlineData(int.MaxValue)]
+        public void InvalidDurationPreservesPreviousSettings(int minutes)
+        {
+            _server.SaveTestSettings(Name, _start, 45, false);
+            byte[] original = File.ReadAllBytes(SettingsPath);
+            Assert.Throws<ArgumentOutOfRangeException>(() => _server.SaveTestSettings(Name, null, minutes, true));
+            Assert.Equal(original, File.ReadAllBytes(SettingsPath));
+            Assert.Equal(45, _server.GetTestSettings()[Name].TimeMinutes);
+            Assert.False(Reopen().GetTestSettings()[Name].Visible);
+        }
+
+        [Theory]
         [InlineData(true, 0)]
+        [InlineData(true, 1)]
         [InlineData(true, 1440)]
         [InlineData(false, 45)]
         public void NewServerReadsSavedScheduleDurationAndVisibility(bool visible, int minutes)
