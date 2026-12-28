@@ -17,8 +17,8 @@ namespace SkillChecker.Common.Models
                 : document.RootElement.Deserialize<TestDocument>(options);
             if (test?.Questions == null || test.Questions.Count == 0)
                 throw new JsonException("В файле нет вопросов.");
-            if (test.Settings?.TimeMinutes is < 0 or > 1440)
-                throw new JsonException("Укажите длительность от 0 до 1440 минут.");
+            if (test.Settings != null && !TestSettings.IsValidDuration(test.Settings.TimeMinutes))
+                throw new JsonException($"Укажите длительность от 0 до {TestSettings.MaxMinutes} минут.");
             if (test.Settings?.StartTime is DateTime start)
                 test.Settings.StartTime = start.Kind == DateTimeKind.Unspecified
                     ? DateTime.SpecifyKind(start, DateTimeKind.Local)

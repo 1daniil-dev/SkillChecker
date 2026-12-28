@@ -42,6 +42,7 @@ namespace SkillCheckerServer
                     foreach (string name in _tests.Keys)
                     {
                         _testSettings.TryGetValue(name, out var settings);
+                        if (!TestSettings.IsValidDuration(settings?.TimeMinutes ?? 0)) continue;
                         if (_run == null && (_access?.Contains(name) ?? settings?.Visible != false))
                             tests.Add(new TestListing(name, _access == null ? settings?.StartTime : null, settings?.TimeMinutes ?? 0));
                     }
@@ -53,6 +54,8 @@ namespace SkillCheckerServer
 
                 string testName = request.Body<string>();
                 _testSettings.TryGetValue(testName, out var config);
+                if (!TestSettings.IsValidDuration(config?.TimeMinutes ?? 0))
+                    return request.Error("Некорректная длительность теста. Обратитесь к преподавателю.");
                 if (_run != null || !_tests.TryGetValue(testName, out var questions) || !(_access?.Contains(testName) ?? config?.Visible != false))
                     return request.Error("Тест недоступен.");
 

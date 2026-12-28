@@ -152,10 +152,9 @@ namespace SkillCheckerServer
         {
             lock (_stateLock)
             {
-                if (timeMinutes < 0)
-                {
-                    timeMinutes = 0;
-                }
+                if (!TestSettings.IsValidDuration(timeMinutes))
+                    throw new ArgumentOutOfRangeException(nameof(timeMinutes),
+                        $"Укажите длительность от 0 до {TestSettings.MaxMinutes} минут.");
 
                 TestSettings settings;
                 if (_testSettings.ContainsKey(testName))

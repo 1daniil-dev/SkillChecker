@@ -1,4 +1,5 @@
-﻿using SkillChecker.Common.Protocol;
+﻿using SkillChecker.Common.Models;
+using SkillChecker.Common.Protocol;
 
 namespace SkillCheckerServer
 {
@@ -24,7 +25,7 @@ namespace SkillCheckerServer
         {
             _connected = connected ?? (_ => true);
             if (string.IsNullOrWhiteSpace(options.Test) || string.IsNullOrWhiteSpace(options.Group) ||
-                options.Group.Length > 128 || options.Minutes is < 1 or > 1440 ||
+                options.Group.Length > 128 || !TestSettings.IsValidLimit(options.Minutes) ||
                 options.StartAt <= now || (options.Individual && !options.AllowLate))
                 throw new ArgumentException("Проверьте группу, длительность и время начала.");
             Options = options;
@@ -90,7 +91,7 @@ namespace SkillCheckerServer
         public void Extend(int minutes, DateTimeOffset now)
         {
             Advance(now);
-            if (Stage != RunStage.Running || minutes is < 1 or > 60 || Options.Minutes + minutes > 1440)
+            if (Stage != RunStage.Running || minutes is < 1 or > 60 || !TestSettings.IsValidLimit(Options.Minutes + minutes))
                 throw new InvalidOperationException("Невозможно продлить тестирование.");
             if (now < _entryUntil) _entryUntil = _entryUntil?.AddMinutes(minutes);
             Options = Options with { Minutes = Options.Minutes + minutes };

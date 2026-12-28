@@ -470,6 +470,7 @@ namespace SkillChecker.Teacher.ViewModels
                 catch (Exception ex)
                 {
                     info.StatusText = "Ошибка";
+                    info.StatusLevel = 3;
                     info.DetailsText = ex.Message;
                     Tests.Add(info);
                     continue;
@@ -480,6 +481,14 @@ namespace SkillChecker.Teacher.ViewModels
                 {
                     info.StartTime = settingsItem.StartTime;
                     info.TimeMinutes = settingsItem.TimeMinutes;
+                    if (!TestSettings.IsValidDuration(settingsItem.TimeMinutes))
+                    {
+                        info.StatusText = "Ошибка лимита";
+                        info.StatusLevel = 3;
+                        info.DetailsText = "Откройте настройки теста и исправьте длительность или отключите лимит.";
+                        Tests.Add(info);
+                        continue;
+                    }
                     if (!settingsItem.Visible)
                     {
                         info.StatusText = "Без предвыбора";
