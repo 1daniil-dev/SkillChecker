@@ -37,6 +37,12 @@ namespace SkillChecker.Common.Models
             return questions;
         }
 
+        public static bool HasDuplicateOptions(IEnumerable<string> options)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            return options.Any(option => !seen.Add(option.Trim()));
+        }
+
         private static void ValidateQuestions(List<Question> questions)
         {
             for (int i = 0; i < questions.Count; i++)
@@ -54,6 +60,8 @@ namespace SkillChecker.Common.Models
                         q.CorrectAnswerIndices.Any(i => i < 0 || i >= q.Options.Count)) ||
                     q.Type == QuestionTypes.Text && (q.AcceptableAnswers.Count == 0 || q.AcceptableAnswers.Any(string.IsNullOrWhiteSpace)))
                     throw new JsonException($"Вопрос {i + 1}: проверьте формулировку и правильные ответы.");
+                if (q.Type != QuestionTypes.Text && HasDuplicateOptions(q.Options))
+                    throw new JsonException($"Вопрос {i + 1}: варианты ответа должны различаться.");
             }
         }
     }

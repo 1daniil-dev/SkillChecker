@@ -255,6 +255,9 @@ namespace SkillChecker.Teacher.Views
                 }
             }
 
+            if (TestDocument.HasDuplicateOptions(question.Options.Select(option => option.Text)))
+                return $"Вопрос {number}: варианты ответа должны различаться.";
+
             int correctCount = 0;
             for (int i = 0; i < question.Options.Count; i++)
             {
