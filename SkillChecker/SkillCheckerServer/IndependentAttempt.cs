@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Models;
+using SkillChecker.Common.Models;
 
 namespace SkillCheckerServer
 {
@@ -8,6 +8,7 @@ namespace SkillCheckerServer
         public bool RequiresId { get; init; }
         public string Test { get; }
         public List<Question> Questions { get; }
+        public int? VersionId => (Questions as SkillChecker.Data.VersionQuestions)?.VersionId;
         public int Minutes { get; }
         public DateTimeOffset StartedAt { get; }
         public DateTimeOffset? Deadline { get; }

@@ -52,9 +52,10 @@ namespace SkillCheckerServer
                 {
                     if (recorded)
                         return request.Error("Работа уже записана, но её файл недоступен. Обратитесь к преподавателю.");
-                    var error = ValidateSubmission(data, session, out var questions);
+                    var error = ValidateSubmission(data, session, out var questions, out var versionId);
                     if (error != null) return request.Error(error);
 
+                    if (versionId is <= 0) return request.Error("Версия теста недоступна.");
                     result = CalculateResult(data.StudentName, data.Group, data.TestName, questions, data.Answers, data.TextAnswers);
                     result.RunId = data.RunId;
                     result.SubmissionFingerprint = fingerprint;
@@ -103,8 +104,9 @@ namespace SkillCheckerServer
             return new Grade(result.Score, result.CorrectAnswers, graded);
         }
 
-        private string? ValidateSubmission(Submission data, Guid session, out List<Question> questions)
+        private string? ValidateSubmission(Submission data, Guid session, out List<Question> questions, out int? versionId)
         {
+            versionId = null;
             questions = new List<Question>();
             if (data.AttemptId.HasValue && data.RunId.HasValue) return "Некорректная попытка.";
             if (data.RunId.HasValue)
@@ -113,6 +115,7 @@ namespace SkillCheckerServer
                     !_run.CanSubmit(session, DateTimeOffset.UtcNow))
                     return "Приём работы закрыт.";
                 questions = _runQuestions;
+                versionId = RunVersionId;
             }
             else if (_independent.TryGetValue(session, out var attempt) && attempt.Test == data.TestName)
             {
@@ -124,6 +127,7 @@ namespace SkillCheckerServer
                     return "Время приёма работы истекло.";
                 }
                 questions = attempt.Questions;
+                versionId = attempt.VersionId;
             }
             else
             {
@@ -133,6 +137,7 @@ namespace SkillCheckerServer
                     settings?.Visible == false || settings?.StartTime > DateTime.Now)
                     return "Тест недоступен.";
                 questions = legacy;
+                versionId = (legacy as SkillChecker.Data.VersionQuestions)?.VersionId;
             }
             if (data.Answers.Count != questions.Count || data.TextAnswers.Count != questions.Count)
                 return "Число ответов не совпадает с числом вопросов.";

@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Models;
+using SkillChecker.Common.Models;
 using SkillChecker.Data;
 using SkillChecker.Common.Protocol;
 
@@ -13,6 +13,7 @@ namespace SkillCheckerServer
     {
         private TestingSession? _run;
         private List<Question> _runQuestions = new();
+        private int? RunVersionId => (_runQuestions as VersionQuestions)?.VersionId;
         private readonly Dictionary<Guid, RoomMember> _members = new();
         private readonly Dictionary<Guid, Grade> _grades = new();
         private readonly Dictionary<Guid, (DateTimeOffset Until, SessionReply Reply)> _reviews = new();
