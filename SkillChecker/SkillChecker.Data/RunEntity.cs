@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using SkillChecker.Common.Protocol;
 
 namespace SkillChecker.Data
@@ -10,9 +10,11 @@ namespace SkillChecker.Data
     {
         public Guid Id { get; set; }
         public DateTime StartedAt { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public RunDetails? Details { get; set; }
         public string Snapshot { get; set; } = "";
 
-        public RunDetails ReadDetails() => JsonSerializer.Deserialize<RunDetails>(Snapshot)
+        public RunDetails ReadDetails() => Details ?? JsonSerializer.Deserialize<RunDetails>(Snapshot)
             ?? throw new JsonException("Ведомость тестирования пуста.");
 
         public static void Save(string dbPath, Guid id, DateTime startedAt, RunDetails details)

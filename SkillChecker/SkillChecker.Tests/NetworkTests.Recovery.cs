@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Protocol;
+using SkillChecker.Common.Protocol;
 using Microsoft.EntityFrameworkCore;
 using SkillChecker.Data;
 using SkillCheckerServer;
@@ -9,7 +9,7 @@ namespace SkillChecker.Tests
     public sealed partial class NetworkTests
     {
         [Fact]
-        public async Task FailedFileWriteLeavesRoomAttemptAvailableForRetry()
+        public async Task FailedAnswerWriteLeavesRoomAttemptAvailableForRetry()
         {
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
             var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
@@ -20,22 +20,21 @@ namespace SkillChecker.Tests
             await QuestionsAsync(client, id);
             var work = CorrectWork(student, id);
 
-            // Файл на месте каталога результатов имитирует недоступное хранилище.
-            File.WriteAllText(_server.ResultsFolderPath, "занято");
+            using var fault = new StorageContext(_server.DbPath);
+            fault.Database.ExecuteSqlRaw("CREATE TRIGGER fail BEFORE INSERT ON StudentAnswers BEGIN SELECT RAISE(ABORT, 'fail'); END");
             await Assert.ThrowsAsync<ServerReplyException>(() => SubmitAsync(client, work));
             Assert.Null(Assert.Single(_server.GetRoom()!.Members).Score);
             Assert.False(Assert.Single(_server.Monitor.Snapshot()).Completed);
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             Assert.Empty(db.Results);
 
-            File.Delete(_server.ResultsFolderPath);
+            fault.Database.ExecuteSqlRaw("DROP TRIGGER fail");
             Assert.Equal(100, (await SubmitAsync(client, work)).Score);
             Assert.Equal(student.SessionId, Assert.Single(db.Results).ParticipantId);
-            Assert.Single(Directory.GetFiles(_server.ResultsFolderPath, "*.json"));
         }
 
         [Fact]
-        public async Task DatabaseWriteFailureRecoversExactlyOneWorkOnRestart()
+        public async Task RetryAfterDatabaseFailurePersistsExactlyOneWorkOnRestart()
         {
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
             var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
@@ -46,7 +45,7 @@ namespace SkillChecker.Tests
             await QuestionsAsync(client, id);
             var work = CorrectWork(student, id);
 
-            using (var db = new AppDbContext(_server.DbPath))
+            using (var db = new StorageContext(_server.DbPath))
             {
                 db.Database.ExecuteSqlRaw("""
                     CREATE TRIGGER FailInsert BEFORE INSERT ON Results
@@ -57,15 +56,13 @@ namespace SkillChecker.Tests
                 db.Database.ExecuteSqlRaw("DROP TRIGGER FailInsert");
             }
 
-            var file = Assert.Single(Directory.GetFiles(_server.ResultsFolderPath, "*.json"));
+            Assert.Equal(100, (await SubmitAsync(client, work)).Score);
             _server.Stop();
             var reopened = new Server(0, _folder, IPAddress.Loopback);
             reopened.InitializeStorage();
             reopened.InitializeStorage();
-
-            using var restored = new AppDbContext(reopened.DbPath);
+            using var restored = new StorageContext(reopened.DbPath);
             var result = Assert.Single(restored.Results);
-            Assert.Equal(Path.GetFileName(file), result.SourceFile);
             Assert.Equal(id, result.RunId);
             Assert.Equal(student.SessionId, result.ParticipantId);
             Assert.Equal(student.StudentName, result.StudentName);

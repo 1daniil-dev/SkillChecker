@@ -33,7 +33,7 @@ namespace SkillCheckerServer
                 var member = _members[id];
                 participants.Add(new RunParticipant(id, member.Name, member.Group));
             }
-            RunEntity.Save(DbPath, _run.Id, start.LocalDateTime,
+            Runs.Save(_run.Id, RunVersionId ?? throw new InvalidOperationException("Не найдена версия теста."), start.UtcDateTime,
                 new RunDetails(_run.Options, _runQuestions.Count, participants));
             _savedCount = count;
             _savedMinutes = _run.Options.Minutes;
@@ -54,9 +54,8 @@ namespace SkillCheckerServer
             lock (_stateLock)
             {
                 if (_run != null || _access?.Count > 0) throw new InvalidOperationException("Сначала закройте предыдущий доступ.");
-                LoadAllTests();
-                if (!_tests.TryGetValue(options.Test, out var questions) || questions.Count == 0)
-                    throw new InvalidOperationException("Выберите непустой тест.");
+                if (!Library.Exists(options.Test)) throw new InvalidOperationException("Выберите непустой тест.");
+                var questions = Library.Read(options.Test);
                 _run = new TestingSession(options, DateTimeOffset.UtcNow, Monitor.IsOnline);
                 _savedCount = -1;
                 _runQuestions = questions;

@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using SkillChecker.Data;
 using SkillChecker.ViewModels;
@@ -79,7 +79,7 @@ namespace SkillChecker.Desktop.Tests
             ExitDialog.Check(() => student.CancelTestCommand.Execute(null), true, "Выйти без сдачи");
             Assert.Equal(AppState.Auth, student.AppState);
             Assert.True(student.IsConnected);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Empty(db.Results);
         });
 
@@ -98,7 +98,7 @@ namespace SkillChecker.Desktop.Tests
                 _ => Deadline(student) = DateTime.Now.AddSeconds(-1));
             await session.UntilAsync(() => student.AppState == AppState.Result && !student.Busy);
             Assert.Contains("Время вышло", student.ResultCorrect);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);
         });
 
@@ -109,14 +109,13 @@ namespace SkillChecker.Desktop.Tests
             await session.StartAsync();
             var student = session.Student;
             student.ToggleOptionCommand.Execute(1);
-            var path = session.Server.ResultsFolderPath;
-            System.IO.File.WriteAllText(path, "занято");
+            session.BlockWrites(true);
             student.SubmitCommand.Execute(null);
             await session.UntilAsync(() => !student.Busy && student.SubmissionPending);
             ExitDialog.Check(() => Assert.False(student.ConfirmLeaving()), false, "Выйти",
                 dialog => Assert.Equal("Сдача не подтверждена", dialog.Title));
             Assert.True(student.SubmissionPending);
-            System.IO.File.Delete(path);
+            session.BlockWrites(false);
             ExitDialog.Check(() => Assert.False(student.ConfirmLeaving()), null, "Выйти",
                 _ => student.RetrySubmissionCommand.Execute(null));
             Assert.False(student.SubmissionPending);

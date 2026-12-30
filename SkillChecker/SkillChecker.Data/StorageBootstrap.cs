@@ -39,6 +39,12 @@ namespace SkillChecker.Data
             }
         }
 
+        public static void Release(string path)
+        {
+            using var db = new StorageContext(path);
+            SqliteConnection.ClearPool((SqliteConnection)db.Database.GetDbConnection());
+        }
+
         private static void Backup(StorageContext db, string path)
         {
             string target = path + "." + Guid.NewGuid().ToString("N") + ".bak";

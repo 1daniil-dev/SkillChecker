@@ -28,21 +28,20 @@ namespace SkillCheckerServer
                 }
 
                 string? fingerprint = null;
-                string? receipt = null;
-                bool recorded = false;
+                Guid key = submissionId ?? Guid.NewGuid();
+                file = key.ToString("N");
                 TestResult? previous = null;
-                if (submissionId is Guid id)
+                if (submissionId.HasValue)
                 {
-                    receipt = $"result_{id:N}.json";
+                    if (Works.IsRemoved(key)) return request.Error("Работа удалена преподавателем.");
                     var bytes = JsonSerializer.SerializeToUtf8Bytes(new { session, data });
                     fingerprint = Convert.ToHexString(SHA256.HashData(bytes));
-                    (recorded, previous) = FindSubmission(receipt);
+                    previous = Works.Find(key);
                 }
 
-                // Подтверждение уже принятой работы доступно и после закрытия приёма.
-                if (previous != null && receipt != null)
+                notify = previous == null;
+                if (previous != null)
                 {
-                    file = receipt;
                     if (previous.SubmissionFingerprint != fingerprint)
                         return request.Error("Идентификатор сдачи принадлежит другой работе.");
                     result = previous;
@@ -50,12 +49,10 @@ namespace SkillCheckerServer
                 }
                 else
                 {
-                    if (recorded)
-                        return request.Error("Работа уже записана, но её файл недоступен. Обратитесь к преподавателю.");
                     var error = ValidateSubmission(data, session, out var questions, out var versionId);
                     if (error != null) return request.Error(error);
 
-                    if (versionId is <= 0) return request.Error("Версия теста недоступна.");
+                    if (versionId is null or <= 0) return request.Error("Версия теста недоступна.");
                     result = CalculateResult(data.StudentName, data.Group, data.TestName, questions, data.Answers, data.TextAnswers);
                     result.RunId = data.RunId;
                     result.SubmissionFingerprint = fingerprint;
@@ -64,7 +61,7 @@ namespace SkillCheckerServer
                         SaveRoster();
                         result.ParticipantId = session;
                     }
-                    file = SaveResultToFile(result, receipt);
+                    Works.Save(key, versionId.Value, result);
                     grade = GradeFor(result);
                     if (data.RunId.HasValue && _run != null)
                     {
@@ -75,9 +72,6 @@ namespace SkillCheckerServer
                     if (!data.RunId.HasValue) _independent.Remove(session);
                 }
 
-                // Если запись SQLite прервалась после сохранения JSON, завершаем её при повторе.
-                notify = !recorded;
-                if (notify) SaveResultToDb(result, file);
                 if (result.RunId.HasValue && _run?.Id == result.RunId && !_run.CanReview)
                     grade = grade with { Answers = new List<GradedAnswer>() };
             }
@@ -131,13 +125,12 @@ namespace SkillCheckerServer
             }
             else
             {
-                LoadSettings();
-                _testSettings.TryGetValue(data.TestName, out var settings);
-                if (data.AttemptId.HasValue || _run != null || _access != null || !_tests.TryGetValue(data.TestName, out var legacy) ||
-                    settings?.Visible == false || settings?.StartTime > DateTime.Now)
+                if (data.AttemptId.HasValue || _run != null || _access != null ||
+                    !Library.Settings().TryGetValue(data.TestName, out var settings) || !settings.Visible || settings.StartTime > DateTime.Now)
                     return "Тест недоступен.";
+                var legacy = Library.Read(data.TestName);
                 questions = legacy;
-                versionId = (legacy as SkillChecker.Data.VersionQuestions)?.VersionId;
+                versionId = legacy.VersionId;
             }
             if (data.Answers.Count != questions.Count || data.TextAnswers.Count != questions.Count)
                 return "Число ответов не совпадает с числом вопросов.";

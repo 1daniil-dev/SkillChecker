@@ -1,4 +1,5 @@
-﻿using System.IO;
+using Microsoft.EntityFrameworkCore;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
@@ -29,7 +30,7 @@ namespace SkillChecker.Desktop.Tests
             Server = new Server(0, _root, IPAddress.Loopback);
             try
             {
-                Directory.CreateDirectory(Server.TestsFolderPath);
+
                 var questions = new[]
                 {
                     new Question { Text = "Один", Options = new() { "А", "Б" }, CorrectAnswerIndex = 1 },
@@ -38,9 +39,8 @@ namespace SkillChecker.Desktop.Tests
                     new Question { Text = "Столица Италии", Type = QuestionTypes.Text,
                         AcceptableAnswers = new() { "Рим", "Roma" } }
                 };
-                File.WriteAllText(Path.Combine(Server.TestsFolderPath, TestName + ".json"),
-                    JsonSerializer.Serialize(questions));
                 Server.InitializeStorage();
+                Server.Library.Save(TestName, questions.ToList());
                 Server.Start(new X509Certificate2(_certificate));
             }
             catch
@@ -139,13 +139,19 @@ namespace SkillChecker.Desktop.Tests
             }
         }
 
+        public void BlockWrites(bool blocked)
+        {
+            using var db = new SkillChecker.Data.StorageContext(Server.DbPath);
+            if (blocked) db.Database.ExecuteSqlRaw("CREATE TRIGGER fail BEFORE INSERT ON Results BEGIN SELECT RAISE(ABORT, 'fail'); END");
+            else db.Database.ExecuteSqlRaw("DROP TRIGGER fail");
+        }
+
         public void Dispose()
         {
             Student.Close();
             Server.Stop();
             _certificate.Dispose();
-            using var connection = new SqliteConnection("Data Source=" + Server.DbPath);
-            SqliteConnection.ClearPool(connection);
+            SkillChecker.Data.StorageBootstrap.Release(Server.DbPath);
             Directory.Delete(_root, true);
         }
     }

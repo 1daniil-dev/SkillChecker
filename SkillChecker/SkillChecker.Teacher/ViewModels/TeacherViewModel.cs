@@ -295,7 +295,7 @@ namespace SkillChecker.Teacher.ViewModels
             OnPropertyChanged(nameof(CodeHint));
             OnPropertyChanged(nameof(LessonAction));
         }
-        public TestLibrary Library => new TestLibrary(_server.TestsFolderPath);
+        public SqliteLibrary Library => _server.Library;
 
         public ShutdownStatus? GetShutdownStatus() => IsServerRunning ? _server.GetShutdownStatus() : null;
 
@@ -308,7 +308,7 @@ namespace SkillChecker.Teacher.ViewModels
 
         public void RefreshAfterEditor()
         {
-            _server.LoadAllTests();
+
             LoadTests();
         }
 
@@ -526,13 +526,13 @@ namespace SkillChecker.Teacher.ViewModels
             _scheduleTimer.Start();
         }
 
-        private HistoryStore Storage => new HistoryStore(_server.DbPath, _server.ResultsFolderPath);
+        private WorkStore Storage => _server.Works;
 
         private void LoadResults()
         {
             Results.Clear();
             List<ResultRow> list = new List<ResultRow>();
-            foreach (ResultEntity entity in Storage.Results())
+            foreach (WorkRow entity in Storage.List())
             {
                 list.Add(ToRow(entity));
             }
@@ -561,7 +561,7 @@ namespace SkillChecker.Teacher.ViewModels
             return row;
         }
 
-        private ResultRow ToRow(ResultEntity entity)
+        private ResultRow ToRow(WorkRow entity)
         {
             ResultRow row = new ResultRow();
             row.RunId = entity.RunId;
@@ -569,25 +569,11 @@ namespace SkillChecker.Teacher.ViewModels
             row.StudentName = entity.StudentName;
             row.Group = entity.Group;
             row.TestName = entity.TestName;
-            row.Date = entity.Date;
+            row.Date = DateTime.SpecifyKind(entity.Date, DateTimeKind.Utc).ToLocalTime();
             row.Score = entity.Score;
             row.CorrectAnswers = entity.CorrectAnswers;
             row.TotalQuestions = entity.TotalQuestions;
-            row.FileName = entity.SourceFile;
-
-            try
-            {
-                JsonSerializerOptions options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                List<StudentAnswer>? answers = JsonSerializer.Deserialize<List<StudentAnswer>>(entity.AnswersJson, options);
-                if (answers != null)
-                {
-                    row.Answers = answers;
-                }
-            }
-            catch
-            {
-                row.Answers = new List<StudentAnswer>();
-            }
+            row.FileName = entity.SubmissionId.ToString("N");
             return row;
         }
 
@@ -599,14 +585,18 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            List<Question>? questions = null;
-            try
+            if (row.Answers.Count == 0 && Guid.TryParse(row.FileName, out var id))
             {
-                if (Library.Exists(row.TestName)) questions = Library.Read(row.TestName, validate: false);
-            }
-            catch
-            {
-                questions = null;
+                try
+                {
+                    row.Answers = Storage.Find(id)?.Answers ?? [];
+                }
+                catch (Exception ex)
+                {
+                    SkillChecker.Desktop.NoticeWindow.Present("Не удалось открыть работу. " + ex.Message,
+                        "Результаты", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
             }
 
             for (int i = 0; i < row.Answers.Count; i++)
@@ -622,10 +612,7 @@ namespace SkillChecker.Teacher.ViewModels
                 {
                     question = new Question { Options = answer.Options, CorrectAnswerIndices = answer.CorrectIndices };
                 }
-                else if (questions != null && questions.Count == row.Answers.Count)
-                {
-                    question = questions[i];
-                }
+
 
                 if (answer.QuestionType == QuestionTypes.Text)
                 {
@@ -698,6 +685,21 @@ namespace SkillChecker.Teacher.ViewModels
             return text;
         }
 
+        private static bool TryChangeStorage(Action action)
+        {
+            try
+            {
+                action();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                SkillChecker.Desktop.NoticeWindow.Present("Не удалось сохранить изменения. " + ex.Message,
+                    "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+        }
+
         private void DeleteResult()
         {
             if (SelectedResult == null)
@@ -711,7 +713,7 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            Storage.Delete(SelectedResult.FileName);
+            if (!TryChangeStorage(() => Storage.Delete(Guid.Parse(SelectedResult.FileName)))) return;
             Results.Remove(SelectedResult);
             SelectedResult = null;
             RefreshStats();
@@ -790,7 +792,12 @@ namespace SkillChecker.Teacher.ViewModels
             {
                 if (ReportId != null && row.RunId == ReportId) rows.Add(row);
             }
-            History = RunReport.Build(Storage.Runs(), Results);
+            History = RunReport.Build(_server.Runs.All().Select(r => new RunEntity
+            {
+                Id = r.Id,
+                StartedAt = DateTime.SpecifyKind(r.StartedAt, DateTimeKind.Utc).ToLocalTime(),
+                Details = RunStore.Details(r)
+            }), Results);
             if (ReportId.HasValue && Report == null && Room == null)
             {
                 ReportId = null;
@@ -883,7 +890,7 @@ namespace SkillChecker.Teacher.ViewModels
             }
 
             List<TestResult> list = new List<TestResult>();
-            foreach (ResultEntity entity in Storage.Results())
+            foreach (WorkRow entity in Storage.List())
             {
                 bool include = false;
                 for (int g = 0; g < groups.Count; g++)
@@ -903,7 +910,7 @@ namespace SkillChecker.Teacher.ViewModels
                 result.StudentName = entity.StudentName;
                 result.Group = entity.Group;
                 result.TestName = entity.TestName;
-                result.Date = entity.Date;
+                result.Date = DateTime.SpecifyKind(entity.Date, DateTimeKind.Utc).ToLocalTime();
                 result.Score = entity.Score;
                 result.CorrectAnswers = entity.CorrectAnswers;
                 result.TotalQuestions = entity.TotalQuestions;
@@ -935,7 +942,7 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            Storage.Clear();
+            if (!TryChangeStorage(Storage.Clear)) return;
             Results.Clear();
             OpenHistory(null);
             RefreshStats();
@@ -949,9 +956,8 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            Library.Remove(test.Name);
-            _server.RemoveTestSettings(test.Name);
-            _server.LoadAllTests();
+            if (!TryChangeStorage(() => _server.ArchiveTest(test.Name))) return;
+
             LoadTests();
         }
 
@@ -976,8 +982,8 @@ namespace SkillChecker.Teacher.ViewModels
                     "Копирование", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            Library.Copy(test.Name, newName);
-            _server.LoadAllTests();
+            if (!TryChangeStorage(() => Library.Copy(test.Name, newName))) return;
+
             LoadTests();
         }
 
@@ -1042,9 +1048,8 @@ namespace SkillChecker.Teacher.ViewModels
                     }
                 }
                 var defaults = document.ResolveSettings(Library.Exists(name) ? GetTestSettingsFor(name) ?? new TestSettings() : null);
-                Library.Save(name, document.Questions);
-                _server.SaveTestSettings(name, defaults.StartTime, defaults.TimeMinutes, defaults.Visible);
-                _server.LoadAllTests();
+                Library.Save(name, document.Questions, defaults);
+
                 LoadTests();
             }
             catch (Exception ex)

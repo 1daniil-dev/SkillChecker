@@ -12,7 +12,7 @@ namespace SkillChecker.Teacher.Views
     {
         private readonly List<PreviewQuestion> _items = new List<PreviewQuestion>();
 
-        public TestPreviewWindow(TestLibrary library, string testName)
+        public TestPreviewWindow(SqliteLibrary library, string testName)
         {
             InitializeComponent();
             Title = "Предпросмотр — " + testName;
@@ -30,11 +30,11 @@ namespace SkillChecker.Teacher.Views
             QuestionsList.SelectedIndex = 0;
         }
 
-        private void LoadQuestions(TestLibrary library, string testName)
+        private void LoadQuestions(SqliteLibrary library, string testName)
         {
             try
             {
-                var questions = library.Read(testName, validate: false);
+                var questions = library.Read(testName);
                 foreach (Question question in questions)
                 {
                     if (question == null || question.Text == null ||
@@ -46,7 +46,7 @@ namespace SkillChecker.Teacher.Views
                     _items.Add(new PreviewQuestion(question, _items.Count + 1));
                 }
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException || ex is InvalidDataException)
+            catch (Exception ex)
             {
                 _items.Clear();
                 EmptyText.Text = "Не удалось открыть тест. " + ex.Message;

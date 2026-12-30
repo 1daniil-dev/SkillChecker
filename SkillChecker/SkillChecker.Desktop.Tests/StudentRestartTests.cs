@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using SkillChecker.Data;
 using SkillChecker.ViewModels;
 
@@ -25,7 +25,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.Equal(AppState.Auth, student.AppState);
             Assert.False(student.IsConnected);
             Assert.Empty(student.SelectedTestName);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Empty(db.Results);
         });
 
@@ -74,7 +74,7 @@ namespace SkillChecker.Desktop.Tests
             await session.UntilAsync(() => student.AppState == AppState.Result && !student.Busy);
             Assert.Equal("0%", student.ResultScore);
             Assert.All(student.ResultItems, item => Assert.Equal("Пропущен", item.SelectedAnswer));
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Equal(new[] { 0, 2 }, db.Results.OrderBy(r => r.CorrectAnswers).Select(r => r.CorrectAnswers).ToArray());
         });
     }

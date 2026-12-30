@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using SkillChecker.Data;
 using SkillChecker.ViewModels;
@@ -37,7 +37,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.Equal(new[] { "Б", "В, А", "Roma" }, student.ResultItems.Select(i => i.SelectedAnswer));
             Assert.Equal(new[] { "Б", "А, В", "Рим, Roma" }, student.ResultItems.Select(i => i.CorrectAnswer));
             Assert.All(student.ResultItems, item => Assert.True(item.IsCorrect));
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Equal(3, Assert.Single(db.Results).CorrectAnswers);
         });
 
@@ -84,7 +84,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.Contains("автоматически", student.ResultCorrect);
             Assert.True(student.ResultItems[2].IsCorrect);
             Assert.Equal("Рим", student.ResultItems[2].SelectedAnswer);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);
         });
 
@@ -110,7 +110,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.Equal(Visibility.Visible, student.RetryVisibility);
             Assert.Empty(student.ResultItems);
             Assert.Contains("Сдача не подтверждена", student.ResultCorrect);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             if (savedBeforeDisconnect)
                 Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);
             else

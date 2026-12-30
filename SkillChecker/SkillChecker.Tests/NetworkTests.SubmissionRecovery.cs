@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.EntityFrameworkCore;
 using SkillChecker.Common.Protocol;
@@ -38,8 +38,7 @@ namespace SkillChecker.Tests
             Assert.Equal(3, result.Answers.Count);
             Assert.Equal(1, notifications);
             Assert.True(Assert.Single(_server.Monitor.Snapshot()).Completed);
-            Assert.Single(Directory.GetFiles(_server.ResultsFolderPath, "*.json"));
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             Assert.Single(db.Results);
         }
 
@@ -66,7 +65,7 @@ namespace SkillChecker.Tests
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
             Assert.Equal(3, (await SendAttemptAsync(client, attempt)).Answers.Count);
             Assert.Empty(_server.GetRoom()!.Members);
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             Assert.Equal(id, Assert.Single(db.Results).RunId);
         }
 
@@ -88,12 +87,12 @@ namespace SkillChecker.Tests
             using var other = Connect();
             await RegisterAsync(other, student with { SessionId = Guid.NewGuid() });
             await Assert.ThrowsAsync<ServerReplyException>(() => SendAttemptAsync(other, attempt));
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             Assert.Equal(100, Assert.Single(db.Results).Score);
         }
 
         [Fact]
-        public async Task RetryRepairsInterruptedDatabaseWriteWithoutAnotherGrading()
+        public async Task RetryAfterInterruptedDatabaseWriteSavesOnlyOnce()
         {
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
             using var client = Connect();
@@ -105,14 +104,12 @@ namespace SkillChecker.Tests
             var attempt = new SubmissionAttempt(Guid.NewGuid(), CorrectWork(student, id));
             int notifications = 0;
             _server.ResultSubmitted += (_, _) => Interlocked.Increment(ref notifications);
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             db.Database.ExecuteSqlRaw("""
                 CREATE TRIGGER FailInsert BEFORE INSERT ON Results
                 BEGIN SELECT RAISE(ABORT, 'Сбой записи'); END;
                 """);
             await Assert.ThrowsAsync<ServerReplyException>(() => SendAttemptAsync(client, attempt));
-            var file = Assert.Single(Directory.GetFiles(_server.ResultsFolderPath, "*.json"));
-            var original = File.ReadAllText(file);
             Assert.Empty(db.Results);
             Assert.Equal(0, notifications);
             db.Database.ExecuteSqlRaw("DROP TRIGGER FailInsert");
@@ -123,7 +120,7 @@ namespace SkillChecker.Tests
             Assert.Equal(100, (await SendAttemptAsync(client, attempt)).Score);
             Assert.Equal(1, notifications);
             Assert.Equal(id, Assert.Single(db.Results).RunId);
-            Assert.Equal(original, File.ReadAllText(Assert.Single(Directory.GetFiles(_server.ResultsFolderPath, "*.json"))));
+            Assert.Equal(attempt.Id, Assert.Single(db.Results).SubmissionId);
         }
 
         [Fact]
@@ -150,9 +147,8 @@ namespace SkillChecker.Tests
                 var grade = await SendAttemptAsync(second, attempt);
                 Assert.Equal(100, grade.Score);
                 Assert.Equal(Text, Assert.Single(grade.Answers[2].AcceptableAnswers));
-                using var db = new AppDbContext(restarted.DbPath);
+                using var db = new StorageContext(restarted.DbPath);
                 Assert.Single(db.Results);
-                Assert.Single(Directory.GetFiles(restarted.ResultsFolderPath, "*.json"));
             }
             finally
             {

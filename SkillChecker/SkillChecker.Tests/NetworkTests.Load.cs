@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Protocol;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
 
 namespace SkillChecker.Tests
@@ -64,11 +64,10 @@ namespace SkillChecker.Tests
                 _server.CloseRoom();
 
                 Assert.Equal(count, _server.Monitor.Snapshot().Count(row => row.Completed));
-                Assert.Equal(count, Directory.GetFiles(_server.ResultsFolderPath, "*.json").Length);
-                using var db = new AppDbContext(_server.DbPath);
-                var run = Assert.Single(db.Runs);
+                using var db = new StorageContext(_server.DbPath);
+                var run = Assert.Single(_server.Runs.All());
                 Assert.Equal(id, run.Id);
-                Assert.Equal(count, run.ReadDetails().Participants.Count);
+                Assert.Equal(count, RunStore.Details(run).Participants.Count);
                 var works = db.Results.ToDictionary(row => row.ParticipantId!.Value);
                 Assert.Equal(count, works.Count);
                 foreach (int i in indices)
@@ -77,7 +76,7 @@ namespace SkillChecker.Tests
                     Assert.Equal(id, work.RunId);
                     Assert.Equal(students[i].StudentName, work.StudentName);
                     Assert.Equal(i % 2 == 0 ? 66.7 : 100, work.Score);
-                    Assert.True(File.Exists(Path.Combine(_server.ResultsFolderPath, work.SourceFile)));
+                    Assert.NotEqual(Guid.Empty, work.SubmissionId);
                 }
             }
             finally

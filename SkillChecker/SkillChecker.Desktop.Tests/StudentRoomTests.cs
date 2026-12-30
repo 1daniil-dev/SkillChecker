@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
@@ -48,7 +48,7 @@ namespace SkillChecker.Desktop.Tests
                 ExitDialog.Check(() => student.CancelTestCommand.Execute(null), true, "Выйти без сдачи"));
             Assert.Equal(AppState.Auth, student.AppState);
             Assert.False(student.IsConnected);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Empty(db.Results);
         });
 
@@ -94,7 +94,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.Contains("автоматически", student.ResultCorrect);
             Assert.True(student.ResultItems[0].IsCorrect);
             Assert.Equal(1, student.ScoreLevel);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             var result = Assert.Single(db.Results);
             Assert.Equal(session.Server.GetRoom()!.State.Id, result.RunId);
             Assert.Equal(1, result.CorrectAnswers);
@@ -125,7 +125,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.Equal("Б", student.ResultItems[0].CorrectAnswer);
             Assert.Equal("Пропущен", student.ResultItems[1].SelectedAnswer);
             Assert.Equal("Рим, Roma", student.ResultItems[2].CorrectAnswer);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Single(db.Results);
         });
 
@@ -162,11 +162,10 @@ namespace SkillChecker.Desktop.Tests
             Assert.Equal(1, notifications);
             Assert.True(Assert.Single(session.Server.Monitor.Snapshot()).Completed);
             var participant = Assert.Single(session.Server.GetRoom()!.Members);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             var work = Assert.Single(db.Results);
             Assert.Equal(participant.Id, work.ParticipantId);
             Assert.Equal(1, work.CorrectAnswers);
-            Assert.Single(System.IO.Directory.GetFiles(session.Server.ResultsFolderPath, "*.json"));
         });
     }
 }

@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Protocol;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Common.Models;
 using SkillChecker.Data;
 using System.Text.Json;
@@ -19,11 +19,11 @@ namespace SkillChecker.Tests
             var id = (await SessionAsync(first)).State!.Id;
             _server.UpdateRoom((run, now) => run.Start(now));
             DateTime startedAt;
-            using (var initial = new AppDbContext(_server.DbPath))
+            using (var initial = new StorageContext(_server.DbPath))
             {
-                var run = Assert.Single(initial.Runs);
+                var run = Assert.Single(_server.Runs.All());
                 startedAt = run.StartedAt;
-                Assert.Equal(student.SessionId, Assert.Single(run.ReadDetails().Participants).Id);
+                Assert.Equal(student.SessionId, Assert.Single(RunStore.Details(run).Participants).Id);
             }
 
             await RegisterAsync(second, late);
@@ -33,11 +33,11 @@ namespace SkillChecker.Tests
             await SubmitAsync(second, CorrectWork(late, id));
             _server.UpdateRoom((run, now) => run.Finish(now));
 
-            using var db = new AppDbContext(_server.DbPath);
-            var saved = Assert.Single(db.Runs);
+            using var db = new StorageContext(_server.DbPath);
+            var saved = Assert.Single(_server.Runs.All());
             Assert.Equal(id, saved.Id);
             Assert.Equal(startedAt, saved.StartedAt);
-            var details = saved.ReadDetails();
+            var details = RunStore.Details(saved);
             Assert.Equal(20, details.Options.Minutes);
             Assert.True(details.Options.Individual);
             Assert.Equal(3, details.Questions);
@@ -48,7 +48,7 @@ namespace SkillChecker.Tests
         }
 
         [Fact]
-        public async Task RestoredJsonWorkRetainsSessionParticipantAndAnswers()
+        public async Task SavedWorkRetainsSessionParticipantAndAnswers()
         {
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
             using var client = Connect();
@@ -62,32 +62,16 @@ namespace SkillChecker.Tests
             var grade = await SubmitAsync(client, work);
             Assert.Equal(66.7, grade.Score);
 
-            var file = Assert.Single(Directory.GetFiles(_server.ResultsFolderPath, "*.json"));
-            var json = JsonSerializer.Deserialize<TestResult>(File.ReadAllText(file))!;
-            Assert.Equal(id, json.RunId);
-            Assert.Equal(student.SessionId, json.ParticipantId);
-            Assert.Equal(student.StudentName, json.StudentName);
-            Assert.Equal(grade.Score, json.Score);
-            Assert.Equal(Path.GetFileName(file), Assert.Single(_server.GetRoom()!.Members).File);
-
-            using (var db = new AppDbContext(_server.DbPath))
-            {
-                var row = Assert.Single(db.Results);
-                Assert.Equal(Path.GetFileName(file), row.SourceFile);
-                db.Results.Remove(row);
-                db.SaveChanges();
-            }
-            ResultImporter.ImportMissing(_server.DbPath, _server.ResultsFolderPath);
-            ResultImporter.ImportMissing(_server.DbPath, _server.ResultsFolderPath);
-
-            using var restored = new AppDbContext(_server.DbPath);
-            var result = Assert.Single(restored.Results);
+            var row = Assert.Single(_server.Works.List());
+            Assert.Equal(row.SubmissionId.ToString("N"), Assert.Single(_server.GetRoom()!.Members).File);
+            var result = _server.Works.Find(row.SubmissionId)!;
+            Assert.Equal(student.StudentName, result.StudentName);
             Assert.Equal(id, result.RunId);
             Assert.Equal(student.SessionId, result.ParticipantId);
             Assert.Equal(grade.Score, result.Score);
             Assert.Equal(2, result.CorrectAnswers);
             Assert.Equal(3, result.TotalQuestions);
-            var answers = JsonSerializer.Deserialize<List<StudentAnswer>>(result.AnswersJson)!;
+            var answers = result.Answers;
             Assert.Collection(answers,
                 first => Assert.Equal(-1, first.SelectedIndex),
                 second => Assert.Equal(new[] { 0, 2 }, second.SelectedIndices),
@@ -95,33 +79,19 @@ namespace SkillChecker.Tests
         }
 
         [Fact]
-        public async Task OutOfRangeLegacyDurationBlocksIndependentAccessUntilCorrected()
+        public void InvalidDurationLeavesLibraryIntact()
         {
-            string path = Path.Combine(_server.TestsFolderPath, "test_settings.json");
-            string original = """{"Проверка":{"TimeMinutes":1441}}""";
-            File.WriteAllText(path, original);
-            _server.OpenAccess(new[] { TestName });
-            using var client = Connect();
-            await RegisterAsync(client, new StudentProgress(Guid.NewGuid(), "Анна", "ИС"));
-            var catalog = await client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList);
-            Assert.Empty(catalog);
-            await Assert.ThrowsAsync<ServerReplyException>(() =>
-                client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData));
-            Assert.Equal(original, File.ReadAllText(path));
             _server.SaveTestSettings(TestName, null, 1440, true);
-            var content = await client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
-            Assert.Equal(1440, content.TimeMinutes);
+            Assert.Throws<ArgumentOutOfRangeException>(() => _server.SaveTestSettings(TestName, null, 1441, true));
+            Assert.Equal(1440, _server.GetTestSettings()[TestName].TimeMinutes);
         }
 
         [Fact]
-        public void ReservedScheduleFileIsPreservedButCannotStartARoom()
+        public void ReservedScheduleNameCannotStartARoom()
         {
-            string path = Path.Combine(_server.TestsFolderPath, "Schedule.json");
-            string source = File.ReadAllText(Path.Combine(_server.TestsFolderPath, TestName + ".json"));
-            File.WriteAllText(path, source);
+            Assert.Throws<ArgumentException>(() => _server.Library.Copy(TestName, "Schedule"));
             Assert.Throws<InvalidOperationException>(() => _server.CreateRoom(new RunOptions("Schedule", "ИС", 15)));
-            Assert.Equal(source, File.ReadAllText(path));
-            File.WriteAllText(Path.Combine(_server.TestsFolderPath, "schedule_1.json"), source);
+            _server.Library.Copy(TestName, "schedule_1");
             _server.CreateRoom(new RunOptions("schedule_1", "ИС", 15));
             Assert.Equal(3, _server.GetRoom()!.State.Questions);
         }
@@ -131,9 +101,7 @@ namespace SkillChecker.Tests
         {
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
             var replacement = new[] { new Question { Text = "Другой", Options = new() { "А", "Б" }, CorrectAnswerIndex = 0 } };
-            File.WriteAllText(Path.Combine(_server.TestsFolderPath, TestName + ".json"),
-                JsonSerializer.Serialize(replacement));
-            _server.LoadAllTests();
+            _server.Library.Save(TestName, replacement.ToList());
             using var client = Connect();
             var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
             await RegisterAsync(client, student);

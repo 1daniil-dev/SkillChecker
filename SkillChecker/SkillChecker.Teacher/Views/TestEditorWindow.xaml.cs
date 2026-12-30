@@ -13,12 +13,13 @@ namespace SkillChecker.Teacher.Views
 {
     public partial class TestEditorWindow : Window
     {
-        private readonly TestLibrary _library;
+        private readonly SqliteLibrary _library;
+        private int? _version;
         private bool _isNew;
 
         public ObservableCollection<EditorQuestion> Questions { get; } = new ObservableCollection<EditorQuestion>();
 
-        public TestEditorWindow(TestLibrary library, string? testName)
+        public TestEditorWindow(SqliteLibrary library, string? testName)
         {
             InitializeComponent();
             _library = library;
@@ -50,7 +51,8 @@ namespace SkillChecker.Teacher.Views
 
             try
             {
-                var list = _library.Read(testName, validate: false);
+                var list = _library.Read(testName);
+                _version = list.VersionId;
                 if (list != null)
                 {
                     for (int i = 0; i < list.Count; i++)
@@ -190,7 +192,7 @@ namespace SkillChecker.Teacher.Views
 
             try
             {
-                _library.Save(name, questions);
+                _library.Save(name, questions, expectedVersion: _version);
             }
             catch (Exception ex)
             {
