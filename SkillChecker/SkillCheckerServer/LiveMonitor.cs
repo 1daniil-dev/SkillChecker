@@ -58,6 +58,13 @@ namespace SkillCheckerServer
             }
         }
 
+        internal bool IsRetained(Guid id, long timestamp)
+        {
+            lock (_students)
+                return _students.TryGetValue(id, out var item) &&
+                    timestamp - item.Seen < RetentionSeconds * 1000;
+        }
+
         internal bool IsOnline(Guid id)
         {
             lock (_students)

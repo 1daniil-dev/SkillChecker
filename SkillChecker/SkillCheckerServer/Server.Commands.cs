@@ -7,6 +7,27 @@ namespace SkillCheckerServer
     {
         private readonly Dictionary<Guid, IndependentAttempt> _independent = new();
 
+        private async Task CleanupAttemptsAsync(CancellationToken token)
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+            try
+            {
+                while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false))
+                    RemoveExpiredAttempts(DateTimeOffset.UtcNow, Environment.TickCount64);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        }
+
+        private void RemoveExpiredAttempts(DateTimeOffset now, long timestamp)
+        {
+            lock (_stateLock)
+            {
+                foreach (var entry in _independent)
+                    if (entry.Value.IsExpired(now) || !Monitor.IsRetained(entry.Key, timestamp))
+                        _independent.Remove(entry.Key);
+            }
+        }
+
         private ProtocolMessage ProcessCommand(ProtocolMessage request, long connection, Guid session)
         {
             if (request.Type == ProtocolMessage.Hello || request.Type == ProtocolMessage.Ping)
@@ -33,12 +54,6 @@ namespace SkillCheckerServer
                     bool found = _independent.TryGetValue(session, out var current) && current.Id == id;
                     if (found) _independent.Remove(session);
                     return request.Reply(Commands.AbandonAttempt, found);
-                }
-                if (_independent.Count > 0 && request.Type == Commands.GetTests)
-                {
-                    var now = DateTimeOffset.UtcNow;
-                    foreach (var entry in _independent)
-                        if (entry.Value.IsExpired(now)) _independent.Remove(entry.Key);
                 }
                 if (request.Type is RunState.Command or RunState.Leave) return SessionStatus(request, connection, session);
                 if (request.Type == Commands.GetTest && request.Payload.ValueKind == System.Text.Json.JsonValueKind.Object)
