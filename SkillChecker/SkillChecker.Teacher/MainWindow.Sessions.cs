@@ -210,8 +210,8 @@ namespace SkillChecker.Teacher
 
         private void OpenAnswers(object sender, RoutedEventArgs e)
         {
-            if (((Button)sender).DataContext is Participant member && member.File != null)
-                _viewModel.SelectedResult = _viewModel.Results.FirstOrDefault(row => row.FileName == member.File);
+            if (((Button)sender).DataContext is Participant member && member.SubmissionId != null)
+                _viewModel.SelectedResult = _viewModel.Results.FirstOrDefault(row => row.SubmissionId == member.SubmissionId);
         }
 
         private void DeleteRun(object sender, RoutedEventArgs e)

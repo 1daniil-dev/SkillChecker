@@ -359,11 +359,11 @@ namespace SkillChecker.Teacher.ViewModels
             }
         }
 
-        private void OnResultSubmitted(TestResult result, string fileName)
+        private void OnResultSubmitted(TestResult result, Guid submissionId)
         {
             Application.Current.Dispatcher.InvokeAsync(() =>
             {
-                Results.Insert(0, ToRow(result, fileName));
+                Results.Insert(0, ToRow(result, submissionId));
                 RefreshStats();
             });
         }
@@ -544,7 +544,7 @@ namespace SkillChecker.Teacher.ViewModels
             RefreshStats();
         }
 
-        private ResultRow ToRow(TestResult result, string fileName)
+        private ResultRow ToRow(TestResult result, Guid submissionId)
         {
             ResultRow row = new ResultRow();
             row.RunId = result.RunId;
@@ -556,7 +556,7 @@ namespace SkillChecker.Teacher.ViewModels
             row.Score = result.Score;
             row.CorrectAnswers = result.CorrectAnswers;
             row.TotalQuestions = result.TotalQuestions;
-            row.FileName = fileName;
+            row.SubmissionId = submissionId;
             row.Answers = new List<StudentAnswer>(result.Answers);
             return row;
         }
@@ -573,7 +573,7 @@ namespace SkillChecker.Teacher.ViewModels
             row.Score = entity.Score;
             row.CorrectAnswers = entity.CorrectAnswers;
             row.TotalQuestions = entity.TotalQuestions;
-            row.FileName = entity.SubmissionId.ToString("N");
+            row.SubmissionId = entity.SubmissionId;
             return row;
         }
 
@@ -585,11 +585,11 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            if (row.Answers.Count == 0 && Guid.TryParse(row.FileName, out var id))
+            if (row.Answers.Count == 0)
             {
                 try
                 {
-                    row.Answers = Storage.Find(id)?.Answers ?? [];
+                    row.Answers = Storage.Find(row.SubmissionId)?.Answers ?? [];
                 }
                 catch (Exception ex)
                 {
@@ -713,7 +713,7 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            if (!TryChangeStorage(() => Storage.Delete(Guid.Parse(SelectedResult.FileName)))) return;
+            if (!TryChangeStorage(() => Storage.Delete(SelectedResult.SubmissionId))) return;
             Results.Remove(SelectedResult);
             SelectedResult = null;
             RefreshStats();

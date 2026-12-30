@@ -4,7 +4,7 @@ using SkillChecker.Common.Protocol;
 
 namespace SkillCheckerServer
 {
-    public sealed record RoomMember(Guid Id, string Name, string Group, double? Score, string? File = null);
+    public sealed record RoomMember(Guid Id, string Name, string Group, double? Score, Guid? SubmissionId = null);
     public sealed record RoomSnapshot(RunState State, RunOptions Options, List<RoomMember> Members);
     public sealed record ShutdownStatus(RunOptions? Room, RunStage? Stage, int Participants, int Submitted,
         int OpenTests, int IndependentAttempts);

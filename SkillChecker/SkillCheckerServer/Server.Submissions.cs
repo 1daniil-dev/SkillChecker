@@ -15,7 +15,7 @@ namespace SkillCheckerServer
                 return request.Error("Не заполнены данные работы.");
 
             TestResult result;
-            string file;
+            Guid key = submissionId ?? Guid.NewGuid();
             Grade grade;
             bool notify;
             lock (_stateLock)
@@ -28,8 +28,6 @@ namespace SkillCheckerServer
                 }
 
                 string? fingerprint = null;
-                Guid key = submissionId ?? Guid.NewGuid();
-                file = key.ToString("N");
                 TestResult? previous = null;
                 if (submissionId.HasValue)
                 {
@@ -66,7 +64,7 @@ namespace SkillCheckerServer
                     if (data.RunId.HasValue && _run != null)
                     {
                         _run.MarkSubmitted(session);
-                        _members[session] = _members[session] with { Score = result.Score, File = file };
+                        _members[session] = _members[session] with { Score = result.Score, SubmissionId = key };
                         _grades[session] = grade;
                     }
                     if (!data.RunId.HasValue) _independent.Remove(session);
@@ -82,7 +80,7 @@ namespace SkillCheckerServer
                     !string.IsNullOrWhiteSpace(answer.TextAnswer));
                 Monitor.Complete(connection, session, data.TestName, answered, result.TotalQuestions);
             }
-            if (notify) ResultSubmitted?.Invoke(result, file);
+            if (notify) ResultSubmitted?.Invoke(result, key);
             return request.Reply(Commands.Result, grade);
         }
 

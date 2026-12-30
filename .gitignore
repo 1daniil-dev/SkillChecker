@@ -424,6 +424,7 @@ SkillChecker/SkillCheckerServer/Tests/*
 Results/
 
 # Локальные данные
+skillchecker-storage.db*
 SkillChecker/SkillCheckerServer/Data/
 auth.json
 

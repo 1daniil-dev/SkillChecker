@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Models;
+using SkillChecker.Common.Models;
 
 namespace SkillChecker.Teacher.Models
 {
@@ -13,7 +13,7 @@ namespace SkillChecker.Teacher.Models
         public double Score { get; set; }
         public int CorrectAnswers { get; set; }
         public int TotalQuestions { get; set; }
-        public string FileName { get; set; } = "";
+        public Guid SubmissionId { get; set; }
         public List<StudentAnswer> Answers { get; set; } = new List<StudentAnswer>();
 
         public int Answered => Answers.Count(a => a.SelectedIndex >= 0 || a.SelectedIndices.Count != 0 || !string.IsNullOrWhiteSpace(a.TextAnswer));

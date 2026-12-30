@@ -32,6 +32,26 @@ namespace SkillChecker.Tests
             Answers = [new StudentAnswer { SelectedIndex = 0, IsCorrect = true }]
         };
 
+        [Fact]
+        public void TwoRunsKeepSeparateRostersWithoutAnySubmittedWork()
+        {
+            var first = Guid.NewGuid();
+            var second = Guid.NewGuid();
+            var start = DateTime.UtcNow;
+            var details = new RunDetails(new RunOptions("Сети", "ИС", 15), 1, []);
+            _runs.Save(first, _version, start, details);
+            _runs.Save(second, _version, start.AddMinutes(2), details);
+            details.Participants.Add(new RunParticipant(Guid.NewGuid(), "Анна", "ИС"));
+            details.Participants.Add(new RunParticipant(Guid.NewGuid(), "Анна", "ИС"));
+            _runs.Save(first, _version, start.AddDays(1), details);
+            var rows = _runs.All();
+            Assert.Equal(2, rows.Count);
+            var row = rows.Single(r => r.Id == first);
+            Assert.Equal(start, row.StartedAt);
+            Assert.Equal(details.Participants, RunStore.Details(row).Participants);
+            Assert.Empty(rows.Single(r => r.Id == second).Participants);
+        }
+
         [Theory]
         [InlineData("test", 25)]
         [InlineData("work", 24)]

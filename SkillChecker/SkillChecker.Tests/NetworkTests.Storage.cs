@@ -63,7 +63,7 @@ namespace SkillChecker.Tests
             Assert.Equal(66.7, grade.Score);
 
             var row = Assert.Single(_server.Works.List());
-            Assert.Equal(row.SubmissionId.ToString("N"), Assert.Single(_server.GetRoom()!.Members).File);
+            Assert.Equal(row.SubmissionId, Assert.Single(_server.GetRoom()!.Members).SubmissionId);
             var result = _server.Works.Find(row.SubmissionId)!;
             Assert.Equal(student.StudentName, result.StudentName);
             Assert.Equal(id, result.RunId);

@@ -27,7 +27,7 @@ namespace SkillCheckerServer
         public string DbPath { get; }
         private readonly object _stateLock = new object();
 
-        public event Action<TestResult, string>? ResultSubmitted;
+        public event Action<TestResult, Guid>? ResultSubmitted;
 
         public Server(int port, string? storageRoot = null, IPAddress? address = null)
         {
