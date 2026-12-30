@@ -1,8 +1,7 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text.Json;
 using SkillChecker.Common.Models;
 using SkillChecker.Common.Protocol;
-using SkillChecker.Data;
 
 namespace SkillCheckerServer
 {
@@ -31,23 +30,22 @@ namespace SkillCheckerServer
                 string? fingerprint = null;
                 string? receipt = null;
                 bool recorded = false;
+                TestResult? previous = null;
                 if (submissionId is Guid id)
                 {
                     receipt = $"result_{id:N}.json";
                     var bytes = JsonSerializer.SerializeToUtf8Bytes(new { session, data });
                     fingerprint = Convert.ToHexString(SHA256.HashData(bytes));
-                    using var db = new AppDbContext(DbPath);
-                    recorded = db.Results.Any(row => row.SourceFile == receipt);
+                    (recorded, previous) = FindSubmission(receipt);
                 }
 
                 // Подтверждение уже принятой работы доступно и после закрытия приёма.
-                if (receipt != null && File.Exists(Path.Combine(ResultsFolderPath, receipt)))
+                if (previous != null && receipt != null)
                 {
                     file = receipt;
-                    var saved = JsonSerializer.Deserialize<TestResult>(File.ReadAllText(Path.Combine(ResultsFolderPath, file)));
-                    if (saved == null || saved.SubmissionFingerprint != fingerprint)
+                    if (previous.SubmissionFingerprint != fingerprint)
                         return request.Error("Идентификатор сдачи принадлежит другой работе.");
-                    result = saved;
+                    result = previous;
                     grade = GradeFor(result);
                 }
                 else

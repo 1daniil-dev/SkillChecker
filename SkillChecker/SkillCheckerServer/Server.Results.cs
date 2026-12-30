@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json;
 using SkillChecker.Common.Models;
 using SkillChecker.Data;
@@ -119,6 +119,17 @@ namespace SkillCheckerServer
                 File.Delete(temp);
             }
             return fileName;
+        }
+
+        private (bool Recorded, TestResult? Result) FindSubmission(string receipt)
+        {
+            using var db = new AppDbContext(DbPath);
+            bool recorded = db.Results.Any(row => row.SourceFile == receipt);
+            string path = Path.Combine(ResultsFolderPath, receipt);
+            if (!File.Exists(path)) return (recorded, null);
+            var result = JsonSerializer.Deserialize<TestResult>(File.ReadAllText(path))
+                ?? throw new JsonException("Не удалось прочитать сохранённую работу.");
+            return (recorded, result);
         }
 
         private void InitializeDatabase()
