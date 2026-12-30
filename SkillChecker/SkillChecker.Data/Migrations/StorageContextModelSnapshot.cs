@@ -120,6 +120,17 @@ namespace SkillChecker.Data.Migrations
                     b.ToTable("Questions");
                 });
 
+            modelBuilder.Entity("SkillChecker.Data.RemovedSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("RemovedSubmissions");
+                });
+
             modelBuilder.Entity("SkillChecker.Data.RunRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -163,6 +174,24 @@ namespace SkillChecker.Data.Migrations
                     b.HasIndex("TestVersionId");
 
                     b.ToTable("Runs");
+                });
+
+            modelBuilder.Entity("SkillChecker.Data.SelectionRow", b =>
+                {
+                    b.Property<int>("StudentAnswerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("QuestionOptionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("StudentAnswerId", "QuestionOptionId");
+
+                    b.HasIndex("QuestionOptionId");
+
+                    b.ToTable("SelectedOptions");
                 });
 
             modelBuilder.Entity("SkillChecker.Data.TestRow", b =>
@@ -226,6 +255,100 @@ namespace SkillChecker.Data.Migrations
                     b.ToTable("TestVersions");
                 });
 
+            modelBuilder.Entity("SkillChecker.Data.WorkAnswerRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ResultId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TextAnswer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("ResultId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("StudentAnswers");
+                });
+
+            modelBuilder.Entity("SkillChecker.Data.WorkRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CorrectAnswers")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ParticipantId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Score")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("StudentName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SubmissionFingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TestName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TestVersionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TotalQuestions")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("SubmissionId")
+                        .IsUnique();
+
+                    b.HasIndex("TestVersionId");
+
+                    b.HasIndex("RunId", "ParticipantId");
+
+                    b.ToTable("Results", t =>
+                        {
+                            t.HasCheckConstraint("CK_Results_Participant", "(RunId IS NULL) = (ParticipantId IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("SkillChecker.Data.AcceptedRow", b =>
                 {
                     b.HasOne("SkillChecker.Data.QuestionRow", null)
@@ -271,6 +394,21 @@ namespace SkillChecker.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SkillChecker.Data.SelectionRow", b =>
+                {
+                    b.HasOne("SkillChecker.Data.OptionRow", null)
+                        .WithMany()
+                        .HasForeignKey("QuestionOptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillChecker.Data.WorkAnswerRow", null)
+                        .WithMany("Selections")
+                        .HasForeignKey("StudentAnswerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SkillChecker.Data.VersionRow", b =>
                 {
                     b.HasOne("SkillChecker.Data.TestRow", null)
@@ -278,6 +416,37 @@ namespace SkillChecker.Data.Migrations
                         .HasForeignKey("TestId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SkillChecker.Data.WorkAnswerRow", b =>
+                {
+                    b.HasOne("SkillChecker.Data.QuestionRow", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillChecker.Data.WorkRow", null)
+                        .WithMany("Answers")
+                        .HasForeignKey("ResultId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("SkillChecker.Data.WorkRow", b =>
+                {
+                    b.HasOne("SkillChecker.Data.VersionRow", null)
+                        .WithMany()
+                        .HasForeignKey("TestVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SkillChecker.Data.ParticipantRow", null)
+                        .WithMany()
+                        .HasForeignKey("RunId", "ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SkillChecker.Data.QuestionRow", b =>
@@ -300,6 +469,16 @@ namespace SkillChecker.Data.Migrations
             modelBuilder.Entity("SkillChecker.Data.VersionRow", b =>
                 {
                     b.Navigation("Questions");
+                });
+
+            modelBuilder.Entity("SkillChecker.Data.WorkAnswerRow", b =>
+                {
+                    b.Navigation("Selections");
+                });
+
+            modelBuilder.Entity("SkillChecker.Data.WorkRow", b =>
+                {
+                    b.Navigation("Answers");
                 });
 #pragma warning restore 612, 618
         }
