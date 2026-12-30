@@ -293,8 +293,7 @@ namespace SkillChecker.Teacher.ViewModels
             OnPropertyChanged(nameof(CodeHint));
             OnPropertyChanged(nameof(LessonAction));
         }
-        public string TestsFolderPath { get => _server.TestsFolderPath; }
-        public TestLibrary Library => new TestLibrary(TestsFolderPath);
+        public TestLibrary Library => new TestLibrary(_server.TestsFolderPath);
 
         public ShutdownStatus? GetShutdownStatus() => IsServerRunning ? _server.GetShutdownStatus() : null;
 
@@ -602,13 +601,7 @@ namespace SkillChecker.Teacher.ViewModels
             List<Question>? questions = null;
             try
             {
-                string path = Path.Combine(_server.TestsFolderPath, row.TestName + ".json");
-                if (File.Exists(path))
-                {
-                    string json = File.ReadAllText(path, Encoding.UTF8);
-                    JsonSerializerOptions options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                    questions = JsonSerializer.Deserialize<List<Question>>(json, options);
-                }
+                if (Library.Exists(row.TestName)) questions = Library.Read(row.TestName, validate: false);
             }
             catch
             {

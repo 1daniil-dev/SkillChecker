@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using SkillChecker.Common.Models;
@@ -31,7 +31,7 @@ namespace SkillChecker.Desktop.Tests
 
         private Task WithEditor(Action<TestEditorWindow> test) => _wpf.RunAsync(() =>
         {
-            var editor = new TestEditorWindow(_folder, null);
+            var editor = new TestEditorWindow(new SkillChecker.Data.TestLibrary(_folder), null);
             try
             {
                 Control<TextBox>(editor, "NameBox").Text = "Проверка";
@@ -158,7 +158,7 @@ namespace SkillChecker.Desktop.Tests
         [Fact]
         public Task CreateReopenAndEditPreservesAllQuestionTypes() => _wpf.RunAsync(() =>
         {
-            var editor = new TestEditorWindow(_folder, null);
+            var editor = new TestEditorWindow(new SkillChecker.Data.TestLibrary(_folder), null);
             Control<TextBox>(editor, "NameBox").Text = " Проверка ";
             FillSingle(editor.Questions[0]);
             Click(editor, "AddQuestionButton");
@@ -187,7 +187,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.Equal(new[] { 0, 2 }, original.Questions[1].CorrectAnswerIndices);
             Assert.Equal(new[] { "Рим", "Roma" }, original.Questions[2].AcceptableAnswers);
 
-            var reopened = new TestEditorWindow(_folder, "Проверка");
+            var reopened = new TestEditorWindow(new SkillChecker.Data.TestLibrary(_folder), "Проверка");
             Assert.True(Control<TextBox>(reopened, "NameBox").IsReadOnly);
             Assert.True(reopened.Questions[0].Options[1].IsCorrect);
             Assert.Equal(new[] { true, false, true }, reopened.Questions[1].Options.Select(o => o.IsCorrect));

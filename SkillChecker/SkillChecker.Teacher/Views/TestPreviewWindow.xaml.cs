@@ -1,4 +1,5 @@
-﻿using System.IO;
+using SkillChecker.Data;
+using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,12 +12,12 @@ namespace SkillChecker.Teacher.Views
     {
         private readonly List<PreviewQuestion> _items = new List<PreviewQuestion>();
 
-        public TestPreviewWindow(string testsFolder, string testName)
+        public TestPreviewWindow(TestLibrary library, string testName)
         {
             InitializeComponent();
             Title = "Предпросмотр — " + testName;
             TestNameText.Text = testName;
-            LoadQuestions(Path.Combine(testsFolder, testName + ".json"));
+            LoadQuestions(library, testName);
             if (_items.Count == 0)
             {
                 Workspace.Visibility = Visibility.Collapsed;
@@ -29,16 +30,11 @@ namespace SkillChecker.Teacher.Views
             QuestionsList.SelectedIndex = 0;
         }
 
-        private void LoadQuestions(string path)
+        private void LoadQuestions(TestLibrary library, string testName)
         {
             try
             {
-                JsonSerializerOptions options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                List<Question>? questions = JsonSerializer.Deserialize<List<Question>>(File.ReadAllText(path), options);
-                if (questions == null)
-                {
-                    return;
-                }
+                var questions = library.Read(testName, validate: false);
                 foreach (Question question in questions)
                 {
                     if (question == null || question.Text == null ||
