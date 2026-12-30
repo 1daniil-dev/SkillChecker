@@ -488,6 +488,8 @@
                             <RadioButton Style="{StaticResource FilterButton}" Tag="3" Content="{Binding LostLabel}"/>
                         </StackPanel>
                         <Button DockPanel.Dock="Right" Visibility="{Binding WaitingVisible}" Content="Вид учащегося" Click="StudentPreview" Style="{StaticResource RoomLink}"/>
+                        <Button DockPanel.Dock="Right" Content="Удалить запуск" Visibility="{Binding ReportVisible}" Click="DeleteRun"
+                                Margin="20,0,0,0" Style="{StaticResource RoomLink}" Foreground="{DynamicResource Bad}"/>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding RoomCount}" Visibility="{Binding ReportVisible}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
                         <TextBlock Text="Результаты группы" Visibility="{Binding ReportVisible}" FontSize="23" VerticalAlignment="Center" FontWeight="SemiBold"/>
                         <StackPanel Orientation="Horizontal" Visibility="{Binding ClockVisible}">

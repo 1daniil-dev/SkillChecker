@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using SkillChecker.Common.Protocol;
 using SkillCheckerServer;
 using SkillChecker.Teacher.Models;
@@ -147,6 +147,17 @@ namespace SkillChecker.Teacher.ViewModels
         {
             _server.UpdateRoom(action);
             _missedSchedule = false;
+            RefreshRoom(true);
+        }
+
+        public void DeleteReport(Guid id, int expectedCount)
+        {
+            if (ReportId != id) throw new InvalidOperationException("Откройте нужный запуск заново.");
+            _server.DeleteRun(id, expectedCount);
+            Room = null;
+            ReportId = null;
+            SelectedResult = null;
+            LoadResults();
             RefreshRoom(true);
         }
 

@@ -97,6 +97,21 @@ namespace SkillCheckerServer
             }
         }
 
+        public void DeleteRun(Guid id, int expectedCount)
+        {
+            lock (_stateLock)
+            {
+                if (_run != null && (_run.Id != id || _run.Stage != RunStage.Finished))
+                    throw new InvalidOperationException("Сначала завершите текущее тестирование.");
+                if (Works.List().Count(w => w.RunId == id) != expectedCount)
+                    throw new InvalidOperationException("Число работ изменилось. Обновите результаты и повторите удаление.");
+                if (_run != null) CloseRoom();
+                Works.DeleteRun(id);
+                foreach (var review in _reviews.Where(pair => pair.Value.Reply.State?.Id == id).ToList())
+                    _reviews.Remove(review.Key);
+            }
+        }
+
         public void CloseRoom()
         {
             lock (_stateLock)
