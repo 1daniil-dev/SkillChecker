@@ -524,16 +524,15 @@ namespace SkillChecker.Teacher.ViewModels
             _scheduleTimer.Start();
         }
 
+        private HistoryStore Storage => new HistoryStore(_server.DbPath, _server.ResultsFolderPath);
+
         private void LoadResults()
         {
             Results.Clear();
             List<ResultRow> list = new List<ResultRow>();
-            using (AppDbContext db = new AppDbContext(_server.DbPath))
+            foreach (ResultEntity entity in Storage.Results())
             {
-                foreach (ResultEntity entity in db.Results)
-                {
-                    list.Add(ToRow(entity));
-                }
+                list.Add(ToRow(entity));
             }
             list.Sort((a, b) => b.Date.CompareTo(a.Date));
             for (int i = 0; i < list.Count; i++)
@@ -710,30 +709,7 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            string filePath = Path.Combine(_server.ResultsFolderPath, SelectedResult.FileName);
-            if (SelectedResult.FileName.Length > 0 && File.Exists(filePath))
-            {
-                File.Delete(filePath);
-            }
-
-            using (AppDbContext db = new AppDbContext(_server.DbPath))
-            {
-                ResultEntity? target = null;
-                foreach (ResultEntity entity in db.Results)
-                {
-                    if (entity.SourceFile == SelectedResult.FileName)
-                    {
-                        target = entity;
-                        break;
-                    }
-                }
-                if (target != null)
-                {
-                    db.Results.Remove(target);
-                    db.SaveChanges();
-                }
-            }
-
+            Storage.Delete(SelectedResult.FileName);
             Results.Remove(SelectedResult);
             SelectedResult = null;
             RefreshStats();
@@ -812,8 +788,7 @@ namespace SkillChecker.Teacher.ViewModels
             {
                 if (ReportId != null && row.RunId == ReportId) rows.Add(row);
             }
-            using var db = new AppDbContext(_server.DbPath);
-            History = RunReport.Build(db.Runs.ToList(), Results);
+            History = RunReport.Build(Storage.Runs(), Results);
             if (ReportId.HasValue && Report == null && Room == null)
             {
                 ReportId = null;
@@ -906,34 +881,31 @@ namespace SkillChecker.Teacher.ViewModels
             }
 
             List<TestResult> list = new List<TestResult>();
-            using (AppDbContext db = new AppDbContext(_server.DbPath))
+            foreach (ResultEntity entity in Storage.Results())
             {
-                foreach (ResultEntity entity in db.Results)
+                bool include = false;
+                for (int g = 0; g < groups.Count; g++)
                 {
-                    bool include = false;
-                    for (int g = 0; g < groups.Count; g++)
+                    if (entity.Group == groups[g])
                     {
-                        if (entity.Group == groups[g])
-                        {
-                            include = true;
-                            break;
-                        }
+                        include = true;
+                        break;
                     }
-                    if (!include)
-                    {
-                        continue;
-                    }
-
-                    TestResult result = new TestResult();
-                    result.StudentName = entity.StudentName;
-                    result.Group = entity.Group;
-                    result.TestName = entity.TestName;
-                    result.Date = entity.Date;
-                    result.Score = entity.Score;
-                    result.CorrectAnswers = entity.CorrectAnswers;
-                    result.TotalQuestions = entity.TotalQuestions;
-                    list.Add(result);
                 }
+                if (!include)
+                {
+                    continue;
+                }
+
+                TestResult result = new TestResult();
+                result.StudentName = entity.StudentName;
+                result.Group = entity.Group;
+                result.TestName = entity.TestName;
+                result.Date = entity.Date;
+                result.Score = entity.Score;
+                result.CorrectAnswers = entity.CorrectAnswers;
+                result.TotalQuestions = entity.TotalQuestions;
+                list.Add(result);
             }
 
             if (list.Count == 0)
@@ -961,28 +933,7 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            string folder = _server.ResultsFolderPath;
-            if (Directory.Exists(folder))
-            {
-                string[] files = Directory.GetFiles(folder, "*.json");
-                for (int i = 0; i < files.Length; i++)
-                {
-                    File.Delete(files[i]);
-                }
-            }
-
-            using (AppDbContext db = new AppDbContext(_server.DbPath))
-            {
-                List<ResultEntity> entities = new List<ResultEntity>();
-                foreach (ResultEntity entity in db.Results)
-                {
-                    entities.Add(entity);
-                }
-                db.Runs.RemoveRange(db.Runs);
-                db.Results.RemoveRange(entities);
-                db.SaveChanges();
-            }
-
+            Storage.Clear();
             Results.Clear();
             OpenHistory(null);
             RefreshStats();
