@@ -68,6 +68,30 @@ namespace SkillChecker.Data.Migrations
                     b.ToTable("QuestionOptions");
                 });
 
+            modelBuilder.Entity("SkillChecker.Data.ParticipantRow", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ParticipantId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("RunId", "ParticipantId");
+
+                    b.ToTable("RunParticipants");
+                });
+
             modelBuilder.Entity("SkillChecker.Data.QuestionRow", b =>
                 {
                     b.Property<int>("Id")
@@ -94,6 +118,51 @@ namespace SkillChecker.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Questions");
+                });
+
+            modelBuilder.Entity("SkillChecker.Data.RunRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("AllowLate")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ImmediateReview")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Individual")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("QuestionCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("StartAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TestName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TestVersionId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TestVersionId");
+
+                    b.ToTable("Runs");
                 });
 
             modelBuilder.Entity("SkillChecker.Data.TestRow", b =>
@@ -175,12 +244,30 @@ namespace SkillChecker.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SkillChecker.Data.ParticipantRow", b =>
+                {
+                    b.HasOne("SkillChecker.Data.RunRow", null)
+                        .WithMany("Participants")
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SkillChecker.Data.QuestionRow", b =>
                 {
                     b.HasOne("SkillChecker.Data.VersionRow", null)
                         .WithMany("Questions")
                         .HasForeignKey("TestVersionId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SkillChecker.Data.RunRow", b =>
+                {
+                    b.HasOne("SkillChecker.Data.VersionRow", null)
+                        .WithMany()
+                        .HasForeignKey("TestVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -198,6 +285,11 @@ namespace SkillChecker.Data.Migrations
                     b.Navigation("Accepted");
 
                     b.Navigation("Options");
+                });
+
+            modelBuilder.Entity("SkillChecker.Data.RunRow", b =>
+                {
+                    b.Navigation("Participants");
                 });
 
             modelBuilder.Entity("SkillChecker.Data.TestRow", b =>

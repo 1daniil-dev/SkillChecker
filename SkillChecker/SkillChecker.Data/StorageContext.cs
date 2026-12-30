@@ -11,6 +11,9 @@ namespace SkillChecker.Data
         public DbSet<OptionRow> QuestionOptions => Set<OptionRow>();
         public DbSet<AcceptedRow> AcceptedAnswers => Set<AcceptedRow>();
 
+        public DbSet<RunRow> Runs => Set<RunRow>();
+        public DbSet<ParticipantRow> RunParticipants => Set<ParticipantRow>();
+
         protected override void OnConfiguring(DbContextOptionsBuilder options)
         {
             options.UseSqlite(new SqliteConnectionStringBuilder
@@ -36,6 +39,11 @@ namespace SkillChecker.Data
             questions.HasMany(q => q.Accepted).WithOne().HasForeignKey(a => a.QuestionId);
             model.Entity<OptionRow>().HasIndex(o => new { o.QuestionId, o.Position }).IsUnique();
             model.Entity<AcceptedRow>().HasIndex(a => new { a.QuestionId, a.Position }).IsUnique();
+
+            var runs = model.Entity<RunRow>();
+            runs.HasOne<VersionRow>().WithMany().HasForeignKey(r => r.TestVersionId).OnDelete(DeleteBehavior.Restrict);
+            runs.HasMany(r => r.Participants).WithOne().HasForeignKey(p => p.RunId);
+            model.Entity<ParticipantRow>().HasKey(p => new { p.RunId, p.ParticipantId });
         }
     }
 }
