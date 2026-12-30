@@ -6,7 +6,6 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Text;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Data;
 using Microsoft.Win32;
@@ -308,7 +307,6 @@ namespace SkillChecker.Teacher.ViewModels
 
         public void RefreshAfterEditor()
         {
-
             LoadTests();
         }
 
@@ -363,6 +361,7 @@ namespace SkillChecker.Teacher.ViewModels
         {
             Application.Current.Dispatcher.InvokeAsync(() =>
             {
+                if (Results.Any(row => row.SubmissionId == submissionId)) return;
                 Results.Insert(0, ToRow(result, submissionId));
                 RefreshStats();
             });
@@ -707,6 +706,12 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
+            if (Room != null && SelectedResult.RunId == Room.State.Id)
+            {
+                SkillChecker.Desktop.NoticeWindow.Present("Перед удалением работы закройте текущее тестирование.",
+                    "Результаты", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Удалить результат «" + SelectedResult.StudentName + " — " + SelectedResult.TestName + "»?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (answer != MessageBoxResult.Yes)
             {
@@ -717,6 +722,7 @@ namespace SkillChecker.Teacher.ViewModels
             Results.Remove(SelectedResult);
             SelectedResult = null;
             RefreshStats();
+            if (ReportId.HasValue) RefreshRoom(true);
         }
 
         private bool FilterResult(object item)
@@ -957,6 +963,7 @@ namespace SkillChecker.Teacher.ViewModels
             }
 
             if (!TryChangeStorage(() => _server.ArchiveTest(test.Name))) return;
+            if (Allowed.Remove(test.Name)) RefreshRoom(true);
 
             LoadTests();
         }

@@ -1,9 +1,5 @@
 using SkillChecker.Data;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using SkillChecker.Common.Models;
@@ -42,24 +38,11 @@ namespace SkillChecker.Teacher.Views
 
         private void LoadTest(string testName)
         {
-            if (!_library.Exists(testName))
-            {
-                SkillChecker.Desktop.NoticeWindow.Present("Тест не найден: " + testName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
-                Loaded += (_, _) => Close();
-                return;
-            }
-
             try
             {
                 var list = _library.Read(testName);
                 _version = list.VersionId;
-                if (list != null)
-                {
-                    for (int i = 0; i < list.Count; i++)
-                    {
-                        Questions.Add(ToEditorQuestion(list[i]));
-                    }
-                }
+                foreach (var question in list) Questions.Add(ToEditorQuestion(question));
                 Renumber();
                 if (Questions.Count > 0)
                 {
@@ -181,17 +164,13 @@ namespace SkillChecker.Teacher.Views
                 questions.Add(ToQuestion(Questions[i]));
             }
 
-            if (_isNew && _library.Exists(name))
-            {
-                MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Тест «" + name + "» уже существует. Перезаписать?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                if (answer != MessageBoxResult.Yes)
-                {
-                    return;
-                }
-            }
-
             try
             {
+                if (_isNew && _library.Exists(name))
+                {
+                    MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Тест «" + name + "» уже существует. Перезаписать?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (answer != MessageBoxResult.Yes) return;
+                }
                 _library.Save(name, questions, expectedVersion: _version);
             }
             catch (Exception ex)
