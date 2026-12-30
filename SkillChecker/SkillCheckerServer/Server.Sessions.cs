@@ -89,7 +89,7 @@ namespace SkillCheckerServer
 
                 int open = _access?.Count ?? 0;
                 // После закрытия доступа ранее начатые работы ещё можно сдать.
-                int attempts = _independent.Values.Count(a => a.Deadline == null || a.Deadline >= now);
+                int attempts = _independent.Values.Count(a => !a.IsExpired(now));
                 if (room == null && open == 0 && attempts == 0) return null;
                 return new ShutdownStatus(room?.Options, room?.Stage, room?.Members.Count() ?? 0,
                     room?.Members.Count(_grades.ContainsKey) ?? 0, open, attempts);

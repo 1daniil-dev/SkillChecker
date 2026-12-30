@@ -5,7 +5,7 @@ namespace SkillCheckerServer
 {
     public partial class Server
     {
-        private readonly Dictionary<Guid, (string Test, List<Question> Questions, DateTimeOffset? Deadline)> _independent = new();
+        private readonly Dictionary<Guid, IndependentAttempt> _independent = new();
 
         private ProtocolMessage ProcessCommand(ProtocolMessage request, long connection, Guid session)
         {
@@ -29,7 +29,7 @@ namespace SkillCheckerServer
                 {
                     var now = DateTimeOffset.UtcNow;
                     foreach (var entry in _independent)
-                        if (entry.Value.Deadline < now) _independent.Remove(entry.Key);
+                        if (entry.Value.IsExpired(now)) _independent.Remove(entry.Key);
                 }
                 if (request.Type is RunState.Command or RunState.Leave) return SessionStatus(request, connection, session);
                 if (request.Type == Commands.GetTest && request.Payload.ValueKind == System.Text.Json.JsonValueKind.Object)
@@ -66,9 +66,8 @@ namespace SkillCheckerServer
                     if (_access != null)
                     {
                         if (Monitor.Find(connection, session) == null) return request.Error("Подключитесь к преподавателю.");
-                        DateTimeOffset? deadline = config?.TimeMinutes > 0
-                            ? DateTimeOffset.UtcNow.AddMinutes(config.TimeMinutes).AddSeconds(10) : null;
-                        _independent[session] = (testName, questions, deadline);
+                        _independent[session] = new IndependentAttempt(testName, questions,
+                            config?.TimeMinutes ?? 0, DateTimeOffset.UtcNow);
                     }
                     foreach (Question question in questions)
                     {

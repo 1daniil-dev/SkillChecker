@@ -117,7 +117,7 @@ namespace SkillCheckerServer
             }
             else if (_independent.TryGetValue(session, out var attempt) && attempt.Test == data.TestName)
             {
-                if (attempt.Deadline < DateTimeOffset.UtcNow)
+                if (attempt.IsExpired(DateTimeOffset.UtcNow))
                 {
                     _independent.Remove(session);
                     return "Время приёма работы истекло.";
