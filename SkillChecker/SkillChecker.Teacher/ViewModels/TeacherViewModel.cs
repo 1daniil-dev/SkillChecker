@@ -67,6 +67,7 @@ namespace SkillChecker.Teacher.ViewModels
         public RelayCommand PreviewTestCommand { get; }
         public RelayCommand DuplicateTestCommand { get; }
         public RelayCommand DeleteTestCommand { get; }
+        public RelayCommand ExportTestCommand { get; }
         public RelayCommand ImportTestCommand { get; }
         public RelayCommand RefreshTestsCommand { get; }
         public RelayCommand RefreshResultsCommand { get; }
@@ -104,6 +105,7 @@ namespace SkillChecker.Teacher.ViewModels
             PreviewTestCommand = TestAction(test => OpenPreviewRequested?.Invoke(test.Name));
             DuplicateTestCommand = TestAction(DuplicateTest);
             DeleteTestCommand = TestAction(DeleteTest);
+            ExportTestCommand = TestAction(ExportTest);
             ImportTestCommand = new RelayCommand(p => ImportTest());
             RefreshTestsCommand = new RelayCommand(p => LoadTests());
             RefreshResultsCommand = new RelayCommand(p => LoadResults());
@@ -977,6 +979,35 @@ namespace SkillChecker.Teacher.ViewModels
             Library.Copy(test.Name, newName);
             _server.LoadAllTests();
             LoadTests();
+        }
+
+        private void ExportTest(TestInfo test)
+        {
+            try
+            {
+                var questions = Library.Read(test.Name);
+                var options = new Views.ExportTestWindow(test.Name, questions.Count) { Owner = Application.Current.MainWindow };
+                if (options.ShowDialog() != true) return;
+                var dialog = new SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = test.Name + ".json" };
+                if (dialog.ShowDialog() != true) return;
+                var json = TestDocument.Export(test.Name, questions, GetTestSettingsFor(test.Name) ?? new TestSettings(),
+                    options.Duration.IsChecked == true, options.Start.IsChecked == true, options.Access.IsChecked == true);
+                string temp = dialog.FileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllText(temp, json, Encoding.UTF8);
+                    File.Move(temp, dialog.FileName, true);
+                }
+                finally
+                {
+                    if (File.Exists(temp)) File.Delete(temp);
+                }
+            }
+            catch (Exception ex)
+            {
+                SkillChecker.Desktop.NoticeWindow.Present("Не удалось экспортировать тест. " + ex.Message,
+                    "Экспорт", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private void ImportTest()

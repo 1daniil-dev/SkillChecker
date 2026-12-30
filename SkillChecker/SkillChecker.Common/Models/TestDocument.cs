@@ -17,6 +17,18 @@ namespace SkillChecker.Common.Models
             Visible = _provided.Contains(nameof(TestSettings.Visible)) ? Settings!.Visible : previous?.Visible ?? false
         };
 
+        public static string Export(string name, List<Question> questions, TestSettings settings,
+            bool duration, bool start, bool access)
+        {
+            ValidateQuestions(questions);
+            var fields = new Dictionary<string, object?>();
+            if (duration) fields[nameof(TestSettings.TimeMinutes)] = settings.TimeMinutes;
+            if (start) fields[nameof(TestSettings.StartTime)] = settings.StartTime;
+            if (access) fields[nameof(TestSettings.Visible)] = settings.Visible;
+            return JsonSerializer.Serialize(new { Name = name, Questions = questions, Settings = fields },
+                new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        }
+
         public static TestDocument Parse(string json)
         {
             using var document = JsonDocument.Parse(json);
