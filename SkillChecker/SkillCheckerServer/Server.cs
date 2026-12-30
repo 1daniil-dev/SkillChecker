@@ -83,6 +83,7 @@ namespace SkillCheckerServer
                 _shutdown = new CancellationTokenSource();
                 CertificateFingerprint = SecureChannel.Fingerprint(certificate);
                 _ = AcceptClientsAsync(certificate, _shutdown.Token);
+                _ = CleanupAttemptsAsync(_shutdown.Token);
                 Log("Сервер запущен на порту " + Port);
             }
             catch
@@ -179,6 +180,9 @@ namespace SkillCheckerServer
                         else if (request.Type == ProtocolMessage.Ping && request.Payload.ValueKind == JsonValueKind.Object)
                         {
                             var progress = request.Body<StudentProgress>();
+                            // Новый вход не должен возобновлять работу уже истёкшего сеанса.
+                            if (session == Guid.Empty)
+                                RemoveExpiredAttempts(DateTimeOffset.UtcNow, Environment.TickCount64);
                             if ((session != Guid.Empty && session != progress.SessionId) ||
                                 !Monitor.Update(connection, progress, out var issued))
                             {

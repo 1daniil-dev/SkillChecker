@@ -73,7 +73,7 @@ namespace SkillCheckerServer
                         _members[session] = _members[session] with { Score = result.Score, File = file };
                         _grades[session] = grade;
                     }
-                    _independent.Remove(session);
+                    if (!data.RunId.HasValue) _independent.Remove(session);
                 }
 
                 // Если запись SQLite прервалась после сохранения JSON, завершаем её при повторе.
@@ -83,7 +83,7 @@ namespace SkillCheckerServer
                     grade = grade with { Answers = new List<GradedAnswer>() };
             }
 
-            if (session != Guid.Empty)
+            if (session != Guid.Empty && notify)
             {
                 int answered = result.Answers.Count(answer => answer.SelectedIndex >= 0 ||
                     !string.IsNullOrWhiteSpace(answer.TextAnswer));
@@ -108,6 +108,7 @@ namespace SkillCheckerServer
         private string? ValidateSubmission(Submission data, Guid session, out List<Question> questions)
         {
             questions = new List<Question>();
+            if (data.AttemptId.HasValue && data.RunId.HasValue) return "Некорректная попытка.";
             if (data.RunId.HasValue)
             {
                 if (_run == null || _run.Id != data.RunId || _run.Options.Test != data.TestName ||
@@ -117,7 +118,9 @@ namespace SkillCheckerServer
             }
             else if (_independent.TryGetValue(session, out var attempt) && attempt.Test == data.TestName)
             {
-                if (attempt.Deadline < DateTimeOffset.UtcNow)
+                if (attempt.RequiresId ? data.AttemptId != attempt.Id : data.AttemptId.HasValue)
+                    return "Работа относится к другой попытке.";
+                if (attempt.IsExpired(DateTimeOffset.UtcNow))
                 {
                     _independent.Remove(session);
                     return "Время приёма работы истекло.";
@@ -128,7 +131,7 @@ namespace SkillCheckerServer
             {
                 LoadSettings();
                 _testSettings.TryGetValue(data.TestName, out var settings);
-                if (_run != null || _access != null || !_tests.TryGetValue(data.TestName, out var legacy) ||
+                if (data.AttemptId.HasValue || _run != null || _access != null || !_tests.TryGetValue(data.TestName, out var legacy) ||
                     settings?.Visible == false || settings?.StartTime > DateTime.Now)
                     return "Тест недоступен.";
                 questions = legacy;

@@ -7,6 +7,10 @@ namespace SkillChecker.ViewModels
 {
     public partial class MainViewModel
     {
+        private Guid? _attemptId;
+        public bool HasIndependentAttempt => _attemptId.HasValue;
+        public bool EndingAttempt { get; private set; }
+
         private async void StartTestByName(string testName)
         {
             if (Busy) return;
@@ -27,6 +31,7 @@ namespace SkillChecker.ViewModels
                     return;
                 }
 
+                _attemptId = testResult.AttemptId;
                 _questions = testResult.Questions;
                 _selectedAnswers = new List<List<int>>();
                 _textAnswers = new List<string>();
@@ -44,7 +49,7 @@ namespace SkillChecker.ViewModels
                 _testTimeMinutes = testResult.TimeMinutes;
                 if (_testTimeMinutes > 0)
                 {
-                    _testEndTime = _run?.SecondsLeft is int seconds
+                    _testEndTime = (_run?.SecondsLeft ?? testResult.SecondsLeft) is int seconds
                         ? DateTime.Now.AddSeconds(seconds) : DateTime.Now.AddMinutes(_testTimeMinutes);
                     TimerVisibility = Visibility.Visible;
                     UpdateTestTimer();
@@ -306,15 +311,41 @@ namespace SkillChecker.ViewModels
             RefreshNavigation();
         }
 
-        private void ExecuteCancelTest(object? parameter)
+        public async Task EndIndependentAttemptAsync()
         {
-            if (AppState is not (AppState.Testing or AppState.Review) || !ConfirmLeaving("Выйти без сдачи"))
+            if (_attemptId is not Guid id || EndingAttempt) return;
+            EndingAttempt = true;
+            Busy = true;
+            _testTimer.Stop();
+            ClearSubmission();
+            try
+            {
+                await _clientService.AbandonAttemptAsync(id);
+            }
+            catch (Exception ex)
+            {
+                // Без подтверждения не начинаем новую работу в том же сеансе.
+                EndConnection();
+                StatusMessage = "Сервер не подтвердил выход. Подключитесь заново. " + ex.Message;
+            }
+            finally
+            {
+                _attemptId = null;
+                EndingAttempt = false;
+                Busy = false;
+            }
+        }
+
+        private async void ExecuteCancelTest(object? parameter)
+        {
+            if (Busy || AppState is not (AppState.Testing or AppState.Review) || !ConfirmLeaving("Выйти без сдачи"))
                 return;
             if (_run != null)
             {
                 Restart();
                 return;
             }
+            await EndIndependentAttemptAsync();
             _testTimer.Stop();
             _selectedAnswers = new List<List<int>>();
             _textAnswers = new List<string>();

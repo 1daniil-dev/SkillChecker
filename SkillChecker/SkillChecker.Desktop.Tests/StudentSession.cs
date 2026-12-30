@@ -19,10 +19,13 @@ namespace SkillChecker.Desktop.Tests
         public const string TestName = "Проверка";
         private readonly X509Certificate2 _certificate = SecureChannel.CreateCertificate();
         public Server Server { get; private set; }
-        public MainViewModel Student { get; } = new MainViewModel { StudentName = "Анна", StudentGroup = "ИС" };
+        public MainViewModel Student { get; }
 
-        public StudentSession()
+        public StudentSession(MainViewModel? student = null)
         {
+            Student = student ?? new MainViewModel();
+            Student.StudentName = "Анна";
+            Student.StudentGroup = "ИС";
             Server = new Server(0, _root, IPAddress.Loopback);
             try
             {
@@ -70,6 +73,18 @@ namespace SkillChecker.Desktop.Tests
             using var search = new CancellationTokenSource();
             Search(Student) = search;
             try { action(); }
+            finally { Search(Student) = null; }
+        }
+
+        public async Task RestartWithoutDiscoveryAsync()
+        {
+            using var search = new CancellationTokenSource();
+            Search(Student) = search;
+            try
+            {
+                ExitDialog.Check(() => Student.RestartCommand.Execute(null), true, "Начать заново");
+                await UntilAsync(() => !Student.Busy && Student.AppState == AppState.Auth);
+            }
             finally { Search(Student) = null; }
         }
 

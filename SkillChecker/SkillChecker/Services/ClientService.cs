@@ -76,13 +76,22 @@ namespace SkillChecker.Services
         public Task LeaveAsync(Guid id) =>
             Client.RequestAsync<bool>(RunState.Leave, id, RunState.Leave);
 
+        public async Task AbandonAttemptAsync(Guid attemptId)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await Client.RequestAsync<bool>(Cmd.AbandonAttempt, attemptId, Cmd.AbandonAttempt, timeout.Token);
+        }
+
         public async Task<TestQuestionsResult> GetTestQuestionsAsync(string name, Guid? runId = null)
         {
-            var content = await Client.RequestAsync<TestContent>(Cmd.GetTest, runId.HasValue ? new SessionTest(runId.Value, name) : name, Cmd.TestData);
+            object selection = runId.HasValue ? new SessionTest(runId.Value, name) : new IndependentTest(name);
+            var content = await Client.RequestAsync<TestContent>(Cmd.GetTest, selection, Cmd.TestData);
             SupportsSubmissionRecovery = content.SupportsSubmissionRecovery;
             var result = new TestQuestionsResult
             {
                 TimeMinutes = content.TimeMinutes,
+                AttemptId = content.AttemptId,
+                SecondsLeft = content.SecondsLeft,
                 IsWaiting = content.WaitUntil.HasValue,
                 WaitTime = content.WaitUntil ?? DateTime.Now
             };

@@ -29,7 +29,7 @@ namespace SkillChecker.ViewModels
             _retryCount = 0;
             var answers = _selectedAnswers.ConvertAll(indices => new List<int>(indices));
             var work = new Submission(StudentName, StudentGroup, _selectedTestName, answers,
-                new List<string>(_textAnswers), _run?.Id);
+                new List<string>(_textAnswers), _run?.Id) { AttemptId = _attemptId };
             _pendingSubmission = new SubmissionAttempt(Guid.NewGuid(), work);
             OnPropertyChanged(nameof(SubmissionPending));
             OnPropertyChanged(nameof(RetryVisibility));
@@ -54,6 +54,7 @@ namespace SkillChecker.ViewModels
                 var grade = await _clientService.SubmitAnswersAsync(attempt);
                 if (_pendingSubmission != attempt) return;
                 DisplayGrade(grade, _timedOut);
+                _attemptId = null;
                 ClearSubmission();
                 if (!_awaitReview) EndConnection();
             }

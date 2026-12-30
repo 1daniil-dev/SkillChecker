@@ -21,8 +21,14 @@ namespace SkillChecker.Common.Protocol
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public SessionTicket? Ticket { get; init; }
 
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool TrackAttempt { get; init; }
+
         public static ProtocolMessage Request(string type, object payload)
         {
+            // Старый сервер ожидает название теста строкой и игнорирует новое поле.
+            if (type == Commands.GetTest && payload is IndependentTest test)
+                return Request(type, test.Name) with { TrackAttempt = true };
             return new ProtocolMessage(CurrentVersion, Guid.NewGuid(), type, JsonSerializer.SerializeToElement(payload, Options));
         }
 
@@ -69,9 +75,22 @@ namespace SkillChecker.Common.Protocol
 
     public sealed record SessionTicket(Guid SessionId, byte[] Token);
     public sealed record TestListing(string Name, DateTime? StartTime, int TimeMinutes);
+    public sealed record IndependentTest(string Name);
     public sealed record TestContent(List<QuestionView> Questions, DateTime? WaitUntil, int TimeMinutes,
-        bool SupportsSubmissionRecovery = false);
-    public sealed record Submission(string StudentName, string Group, string TestName, List<List<int>> Answers, List<string> TextAnswers, Guid? RunId = null);
+        bool SupportsSubmissionRecovery = false)
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? AttemptId { get; init; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public int? SecondsLeft { get; init; }
+    }
+
+    public sealed record Submission(string StudentName, string Group, string TestName, List<List<int>> Answers, List<string> TextAnswers, Guid? RunId = null)
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Guid? AttemptId { get; init; }
+    }
     public sealed record SubmissionAttempt(Guid Id, Submission Work);
     public sealed record GradedAnswer(bool IsCorrect, List<int> CorrectIndices, List<string> AcceptableAnswers);
     public sealed record Grade(double Score, int CorrectAnswers, List<GradedAnswer> Answers);

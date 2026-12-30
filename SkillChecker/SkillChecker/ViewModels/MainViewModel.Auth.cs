@@ -289,6 +289,7 @@ namespace SkillChecker.ViewModels
 
         private async void Restart()
         {
+            await EndIndependentAttemptAsync();
             ClearSubmission();
             if (AppState == AppState.Wait && _run != null)
             {
