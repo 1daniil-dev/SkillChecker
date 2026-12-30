@@ -25,6 +25,15 @@ namespace SkillCheckerServer
 
             lock (_stateLock)
             {
+                if (request.Type == Commands.AbandonAttempt)
+                {
+                    if (Monitor.Find(connection, session) == null)
+                        return request.Error("Подключитесь к преподавателю.");
+                    var id = request.Body<Guid>();
+                    bool found = _independent.TryGetValue(session, out var current) && current.Id == id;
+                    if (found) _independent.Remove(session);
+                    return request.Reply(Commands.AbandonAttempt, found);
+                }
                 if (_independent.Count > 0 && request.Type == Commands.GetTests)
                 {
                     var now = DateTimeOffset.UtcNow;
@@ -53,6 +62,21 @@ namespace SkillCheckerServer
                     return request.Error("Неизвестная команда.");
 
                 string testName = request.Body<string>();
+                var issuedAt = DateTimeOffset.UtcNow;
+                if (_independent.TryGetValue(session, out var active) && !active.IsExpired(issuedAt))
+                {
+                    if (Monitor.Find(connection, session) == null || request.TrackAttempt != active.RequiresId)
+                        return request.Error("Попытка недоступна.");
+                    if (active.Test == testName)
+                    {
+                        if (!active.RequiresId && (_run != null || _access?.Contains(testName) != true))
+                            return request.Error("Тест недоступен.");
+                        if (active.RemainingSeconds(issuedAt) == 0) return request.Error("Время тестирования истекло.");
+                        return AttemptQuestions(request, active, issuedAt);
+                    }
+                    // Старые клиенты не сообщают об отказе при выборе другого теста.
+                    if (active.RequiresId) return request.Error("Сначала завершите начатый тест.");
+                }
                 _testSettings.TryGetValue(testName, out var config);
                 if (!TestSettings.IsValidDuration(config?.TimeMinutes ?? 0))
                     return request.Error("Некорректная длительность теста. Обратитесь к преподавателю.");
@@ -66,8 +90,12 @@ namespace SkillCheckerServer
                     if (_access != null)
                     {
                         if (Monitor.Find(connection, session) == null) return request.Error("Подключитесь к преподавателю.");
-                        _independent[session] = new IndependentAttempt(testName, questions,
-                            config?.TimeMinutes ?? 0, DateTimeOffset.UtcNow);
+                        var started = new IndependentAttempt(testName, questions, config?.TimeMinutes ?? 0, issuedAt)
+                        {
+                            RequiresId = request.TrackAttempt
+                        };
+                        _independent[session] = started;
+                        return AttemptQuestions(request, started, issuedAt);
                     }
                     foreach (Question question in questions)
                     {
@@ -76,6 +104,17 @@ namespace SkillCheckerServer
                 }
                 return request.Reply(Commands.TestData, new TestContent(views, waitUntil, config?.TimeMinutes ?? 0, SupportsSubmissionRecovery: true));
             }
+        }
+
+        private static ProtocolMessage AttemptQuestions(ProtocolMessage request, IndependentAttempt attempt, DateTimeOffset now)
+        {
+            var views = attempt.Questions.ConvertAll(q =>
+                new QuestionView { Text = q.Text, Type = q.Type, Options = q.Options });
+            return request.Reply(Commands.TestData, new TestContent(views, null, attempt.Minutes, SupportsSubmissionRecovery: true)
+            {
+                AttemptId = attempt.RequiresId ? attempt.Id : null,
+                SecondsLeft = attempt.RemainingSeconds(now)
+            });
         }
     }
 }

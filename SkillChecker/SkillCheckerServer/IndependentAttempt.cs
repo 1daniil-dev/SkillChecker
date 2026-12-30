@@ -5,6 +5,7 @@ namespace SkillCheckerServer
     public sealed class IndependentAttempt
     {
         public Guid Id { get; } = Guid.NewGuid();
+        public bool RequiresId { get; init; }
         public string Test { get; }
         public List<Question> Questions { get; }
         public int Minutes { get; }
