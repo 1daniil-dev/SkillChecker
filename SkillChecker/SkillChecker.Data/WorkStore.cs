@@ -68,6 +68,45 @@ namespace SkillChecker.Data
             };
         }
 
+        public List<WorkRow> List()
+        {
+            using var db = new StorageContext(path);
+            return db.Results.AsNoTracking().OrderByDescending(w => w.Date).ToList();
+        }
+
+        public bool IsRemoved(Guid id)
+        {
+            using var db = new StorageContext(path);
+            return db.RemovedSubmissions.Any(s => s.Id == id);
+        }
+
+        public void Delete(Guid id) => Remove(id, null);
+
+        public void DeleteRun(Guid runId) => Remove(null, runId);
+
+        public void Clear() => Remove(null, null);
+
+        private void Remove(Guid? submissionId, Guid? runId)
+        {
+            using var db = new StorageContext(path);
+            using var transaction = db.Database.BeginTransaction();
+            IQueryable<WorkRow> works = db.Results;
+            if (submissionId.HasValue) works = works.Where(w => w.SubmissionId == submissionId.Value);
+            if (runId.HasValue) works = works.Where(w => w.RunId == runId.Value);
+
+            // Оставляем только код принятой сдачи. Повторный пакет не должен восстановить удалённую работу.
+            foreach (var id in works.Where(w => w.SubmissionFingerprint != null).Select(w => w.SubmissionId))
+                db.RemovedSubmissions.Add(new RemovedSubmission { Id = id });
+            db.SaveChanges();
+            works.ExecuteDelete();
+            if (!submissionId.HasValue)
+            {
+                if (runId.HasValue) db.Runs.Where(r => r.Id == runId.Value).ExecuteDelete();
+                else db.Runs.ExecuteDelete();
+            }
+            transaction.Commit();
+        }
+
         private static StudentAnswer ReadAnswer(WorkAnswerRow row)
         {
             var question = row.Question;
