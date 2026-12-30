@@ -19,9 +19,26 @@ namespace SkillChecker
             _viewModel = new MainViewModel();
             DataContext = _viewModel;
             Loaded += async (_, _) => await _viewModel.SearchAsync();
-            Closing += (_, args) => args.Cancel = !_viewModel.ConfirmLeaving();
+            Closing += ConfirmClose;
             Closed += (_, _) => _viewModel.Close();
             KeyDown += MainWindow_KeyDown;
+        }
+
+        private async void ConfirmClose(object? sender, System.ComponentModel.CancelEventArgs args)
+        {
+            if (args.Cancel) return;
+            args.Cancel = _viewModel.EndingAttempt || !_viewModel.ConfirmLeaving();
+            if (args.Cancel || !_viewModel.HasIndependentAttempt) return;
+
+            args.Cancel = true;
+            IsEnabled = false;
+            await _viewModel.EndIndependentAttemptAsync();
+            // Повторный Close допустим только после завершения текущего события Closing.
+            await Dispatcher.InvokeAsync(() =>
+            {
+                Closing -= ConfirmClose;
+                Close();
+            });
         }
 
         private void MainWindow_KeyDown(object? sender, KeyEventArgs e)
