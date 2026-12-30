@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Net;
@@ -294,6 +294,7 @@ namespace SkillChecker.Teacher.ViewModels
             OnPropertyChanged(nameof(LessonAction));
         }
         public string TestsFolderPath { get => _server.TestsFolderPath; }
+        public TestLibrary Library => new TestLibrary(TestsFolderPath);
 
         public ShutdownStatus? GetShutdownStatus() => IsServerRunning ? _server.GetShutdownStatus() : null;
 
@@ -448,24 +449,16 @@ namespace SkillChecker.Teacher.ViewModels
             _scheduleTimer.Stop();
             _nextStart = null;
             Tests.Clear();
-            Directory.CreateDirectory(_server.TestsFolderPath);
             Dictionary<string, TestSettings> settings = _server.GetTestSettings();
-            string[] files = Directory.GetFiles(_server.TestsFolderPath, "*.json");
-            for (int i = 0; i < files.Length; i++)
+            foreach (string name in Library.Names())
             {
-                string name = Path.GetFileNameWithoutExtension(files[i]);
-                if (!TestNameRules.IsValid(name))
-                {
-                    continue;
-                }
 
                 TestInfo info = new TestInfo();
                 info.Name = name;
 
                 try
                 {
-                    string json = File.ReadAllText(files[i], Encoding.UTF8);
-                    info.QuestionCount = TestDocument.ReadQuestions(json).Count;
+                    info.QuestionCount = Library.Read(name).Count;
                 }
                 catch (Exception ex)
                 {
@@ -1010,11 +1003,7 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            string filePath = Path.Combine(_server.TestsFolderPath, test.Name + ".json");
-            if (File.Exists(filePath))
-            {
-                File.Delete(filePath);
-            }
+            Library.Remove(test.Name);
             _server.RemoveTestSettings(test.Name);
             _server.LoadAllTests();
             LoadTests();
@@ -1022,15 +1011,14 @@ namespace SkillChecker.Teacher.ViewModels
 
         private void DuplicateTest(TestInfo test)
         {
-            string source = Path.Combine(_server.TestsFolderPath, test.Name + ".json");
-            if (!File.Exists(source))
+            if (!Library.Exists(test.Name))
             {
                 return;
             }
 
             string newName = test.Name + "_copy";
             int counter = 2;
-            while (File.Exists(Path.Combine(_server.TestsFolderPath, newName + ".json")))
+            while (Library.Exists(newName))
             {
                 newName = test.Name + "_copy" + counter;
                 counter++;
@@ -1042,7 +1030,7 @@ namespace SkillChecker.Teacher.ViewModels
                     "Копирование", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-            File.Copy(source, Path.Combine(_server.TestsFolderPath, newName + ".json"));
+            Library.Copy(test.Name, newName);
             _server.LoadAllTests();
             LoadTests();
         }
@@ -1063,13 +1051,10 @@ namespace SkillChecker.Teacher.ViewModels
                     Path.GetFileNameWithoutExtension(dialog.FileName) : document.Name.Trim();
                 if (!TestNameRules.IsValid(name))
                     throw new InvalidDataException("Недопустимое название теста.");
-                string target = Path.Combine(_server.TestsFolderPath, name + ".json");
-                if (File.Exists(target) && SkillChecker.Desktop.NoticeWindow.Present(
+                if (Library.Exists(name) && SkillChecker.Desktop.NoticeWindow.Present(
                     $"Заменить тест «{name}»?", "Импорт", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                     return;
-                var options = new JsonSerializerOptions { WriteIndented = true,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-                File.WriteAllText(target, JsonSerializer.Serialize(document.Questions, options), Encoding.UTF8);
+                Library.Save(name, document.Questions);
                 if (document.Settings is TestSettings defaults)
                     _server.SaveTestSettings(name, defaults.StartTime, defaults.TimeMinutes, defaults.Visible);
                 _server.LoadAllTests();
