@@ -995,12 +995,24 @@ namespace SkillChecker.Teacher.ViewModels
                     Path.GetFileNameWithoutExtension(dialog.FileName) : document.Name.Trim();
                 if (!TestNameRules.IsValid(name))
                     throw new InvalidDataException("Недопустимое название теста.");
-                if (Library.Exists(name) && SkillChecker.Desktop.NoticeWindow.Present(
-                    $"Заменить тест «{name}»?", "Импорт", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-                    return;
+                if (Library.Exists(name))
+                {
+                    var choice = new Views.ImportTestWindow(name) { Owner = Application.Current.MainWindow };
+                    if (choice.ShowDialog() != true) return;
+                    if (choice.CreateCopy)
+                    {
+                        string original = name;
+                        int index = 1;
+                        do
+                        {
+                            string suffix = " (" + index++ + ")";
+                            name = original[..Math.Min(original.Length, 250 - suffix.Length)].TrimEnd() + suffix;
+                        } while (Library.Exists(name));
+                    }
+                }
+                var defaults = document.ResolveSettings(Library.Exists(name) ? GetTestSettingsFor(name) ?? new TestSettings() : null);
                 Library.Save(name, document.Questions);
-                if (document.Settings is TestSettings defaults)
-                    _server.SaveTestSettings(name, defaults.StartTime, defaults.TimeMinutes, defaults.Visible);
+                _server.SaveTestSettings(name, defaults.StartTime, defaults.TimeMinutes, defaults.Visible);
                 _server.LoadAllTests();
                 LoadTests();
             }

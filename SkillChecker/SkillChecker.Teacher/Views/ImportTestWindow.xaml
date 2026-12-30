@@ -1,0 +1,17 @@
+<Window x:Class="SkillChecker.Teacher.Views.ImportTestWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Импорт теста" Width="490" SizeToContent="Height" MaxHeight="480"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="26">
+            <TextBlock x:Name="Heading" TextWrapping="Wrap" FontSize="21" FontWeight="SemiBold" MaxHeight="85" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Margin="0,10,0,20" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                       Text="При замене история работ сохранится. Копия появится в библиотеке как отдельный тест."/>
+            <Button Content="Заменить существующий" Style="{StaticResource SecondaryButton}" Click="Replace_Click"/>
+            <Button Content="Создать копию" Style="{StaticResource ActionButton}" Margin="0,10" Click="Copy_Click"/>
+            <Button Content="Отмена" IsCancel="True"/>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

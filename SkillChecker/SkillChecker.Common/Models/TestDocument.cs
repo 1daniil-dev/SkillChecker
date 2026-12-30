@@ -8,6 +8,15 @@ namespace SkillChecker.Common.Models
         public List<Question> Questions { get; set; } = new();
         public TestSettings? Settings { get; set; }
 
+        private readonly HashSet<string> _provided = new(StringComparer.OrdinalIgnoreCase);
+
+        public TestSettings ResolveSettings(TestSettings? previous) => new()
+        {
+            StartTime = _provided.Contains(nameof(TestSettings.StartTime)) ? Settings!.StartTime : previous?.StartTime,
+            TimeMinutes = _provided.Contains(nameof(TestSettings.TimeMinutes)) ? Settings!.TimeMinutes : previous?.TimeMinutes ?? 0,
+            Visible = _provided.Contains(nameof(TestSettings.Visible)) ? Settings!.Visible : previous?.Visible ?? false
+        };
+
         public static TestDocument Parse(string json)
         {
             using var document = JsonDocument.Parse(json);
@@ -23,6 +32,12 @@ namespace SkillChecker.Common.Models
                 test.Settings.StartTime = start.Kind == DateTimeKind.Unspecified
                     ? DateTime.SpecifyKind(start, DateTimeKind.Local)
                     : start.ToLocalTime();
+            if (test.Settings != null)
+            {
+                foreach (var member in document.RootElement.EnumerateObject())
+                    if (member.Name.Equals(nameof(Settings), StringComparison.OrdinalIgnoreCase) && member.Value.ValueKind == JsonValueKind.Object)
+                        foreach (var property in member.Value.EnumerateObject()) test._provided.Add(property.Name);
+            }
             ValidateQuestions(test.Questions);
             return test;
         }
