@@ -6,7 +6,9 @@ namespace SkillChecker.Tests
     public sealed partial class NetworkTests
     {
         [Theory]
+        [InlineData(30)]
         [InlineData(50)]
+        [InlineData(60)]
         [InlineData(100)]
         [Trait("Category", "Load")]
         public async Task ConcurrentRoomPreservesProgressAndEverySubmittedWork(int count)
@@ -48,7 +50,7 @@ namespace SkillChecker.Tests
                 foreach (int i in indices)
                     Assert.Equal(i % 4, live[students[i].SessionId].Progress.Answered);
 
-                await Task.WhenAll(indices.Select(async i =>
+                var submissions = Task.WhenAll(indices.Select(async i =>
                 {
                     var work = CorrectWork(students[i], id);
                     if (i % 2 == 0) work.Answers[0].Clear();
@@ -60,6 +62,13 @@ namespace SkillChecker.Tests
                     Assert.Equal(i % 2 == 0 ? 66.7 : 100, grade.Score);
                     Assert.Empty(grade.Answers);
                 }));
+                while (!submissions.IsCompleted)
+                {
+                    var history = _server.Works.List();
+                    Assert.Equal(history.Count, history.Select(w => w.SubmissionId).Distinct().Count());
+                    await Task.WhenAny(submissions, Task.Delay(50));
+                }
+                await submissions;
                 _server.UpdateRoom((run, now) => run.Finish(now));
                 _server.CloseRoom();
 
@@ -70,6 +79,8 @@ namespace SkillChecker.Tests
                 Assert.Equal(count, RunStore.Details(run).Participants.Count);
                 var works = db.Results.ToDictionary(row => row.ParticipantId!.Value);
                 Assert.Equal(count, works.Count);
+                Assert.Equal(count * 3, db.StudentAnswers.Count());
+                Assert.Equal(count * 2 + count / 2, db.SelectedOptions.Count());
                 foreach (int i in indices)
                 {
                     var work = works[students[i].SessionId];
