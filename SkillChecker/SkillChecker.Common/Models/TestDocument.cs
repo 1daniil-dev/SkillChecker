@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 namespace SkillChecker.Common.Models
 {
@@ -43,8 +43,9 @@ namespace SkillChecker.Common.Models
             return options.Any(option => !seen.Add(option.Trim()));
         }
 
-        private static void ValidateQuestions(List<Question> questions)
+        public static void ValidateQuestions(List<Question> questions)
         {
+            if (questions.Count == 0) throw new JsonException("В тесте нет вопросов.");
             for (int i = 0; i < questions.Count; i++)
             {
                 var q = questions[i];
