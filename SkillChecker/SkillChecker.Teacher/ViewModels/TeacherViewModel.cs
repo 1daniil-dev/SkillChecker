@@ -989,16 +989,7 @@ namespace SkillChecker.Teacher.ViewModels
                 if (dialog.ShowDialog() != true) return;
                 var json = TestDocument.Export(test.Name, questions, GetTestSettingsFor(test.Name) ?? new TestSettings(),
                     options.Duration.IsChecked == true, options.Start.IsChecked == true, options.Access.IsChecked == true);
-                string temp = dialog.FileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try
-                {
-                    File.WriteAllText(temp, json, Encoding.UTF8);
-                    File.Move(temp, dialog.FileName, true);
-                }
-                finally
-                {
-                    if (File.Exists(temp)) File.Delete(temp);
-                }
+                TestExportService.Save(dialog.FileName, json);
             }
             catch (Exception ex)
             {
