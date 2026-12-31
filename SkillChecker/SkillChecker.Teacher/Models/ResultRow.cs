@@ -1,9 +1,21 @@
 using SkillChecker.Common.Models;
+using SkillChecker.Data;
 
 namespace SkillChecker.Teacher.Models
 {
     public class ResultRow
     {
+        private int? SavedAnswered { get; init; }
+
+        public static ResultRow FromHistory(WorkSummary work) => new()
+        {
+            RunId = work.RunId, ParticipantId = work.ParticipantId, StudentName = work.StudentName,
+            Group = work.Group, TestName = work.TestName, SubmissionId = work.SubmissionId,
+            Date = DateTime.SpecifyKind(work.Date, DateTimeKind.Utc).ToLocalTime(),
+            Score = work.Score, CorrectAnswers = work.CorrectAnswers, TotalQuestions = work.TotalQuestions,
+            SavedAnswered = work.Answered
+        };
+
         public Guid? ParticipantId { get; set; }
         public Guid? RunId { get; set; }
         public string StudentName { get; set; } = "";
@@ -16,7 +28,8 @@ namespace SkillChecker.Teacher.Models
         public Guid SubmissionId { get; set; }
         public List<StudentAnswer> Answers { get; set; } = new List<StudentAnswer>();
 
-        public int Answered => Answers.Count(a => a.SelectedIndex >= 0 || a.SelectedIndices.Count != 0 || !string.IsNullOrWhiteSpace(a.TextAnswer));
+        public int Answered => SavedAnswered ?? Answers.Count(a =>
+            a.SelectedIndex >= 0 || a.SelectedIndices.Count != 0 || !string.IsNullOrWhiteSpace(a.TextAnswer));
         public int Position { get; set; }
         public string DateText { get => Date.ToString("dd.MM HH:mm"); }
         public string ScoreText { get => Score.ToString("0.#") + "%"; }

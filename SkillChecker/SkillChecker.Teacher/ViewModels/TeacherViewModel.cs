@@ -531,9 +531,9 @@ namespace SkillChecker.Teacher.ViewModels
         {
             Results.Clear();
             List<ResultRow> list = new List<ResultRow>();
-            foreach (WorkRow entity in Storage.List())
+            foreach (var entity in Storage.List())
             {
-                list.Add(ToRow(entity));
+                list.Add(ResultRow.FromHistory(entity));
             }
             list.Sort((a, b) => b.Date.CompareTo(a.Date));
             for (int i = 0; i < list.Count; i++)
@@ -557,22 +557,6 @@ namespace SkillChecker.Teacher.ViewModels
             row.TotalQuestions = result.TotalQuestions;
             row.SubmissionId = submissionId;
             row.Answers = new List<StudentAnswer>(result.Answers);
-            return row;
-        }
-
-        private ResultRow ToRow(WorkRow entity)
-        {
-            ResultRow row = new ResultRow();
-            row.RunId = entity.RunId;
-            row.ParticipantId = entity.ParticipantId;
-            row.StudentName = entity.StudentName;
-            row.Group = entity.Group;
-            row.TestName = entity.TestName;
-            row.Date = DateTime.SpecifyKind(entity.Date, DateTimeKind.Utc).ToLocalTime();
-            row.Score = entity.Score;
-            row.CorrectAnswers = entity.CorrectAnswers;
-            row.TotalQuestions = entity.TotalQuestions;
-            row.SubmissionId = entity.SubmissionId;
             return row;
         }
 
@@ -896,7 +880,7 @@ namespace SkillChecker.Teacher.ViewModels
             }
 
             List<TestResult> list = new List<TestResult>();
-            foreach (WorkRow entity in Storage.List())
+            foreach (var entity in Storage.List())
             {
                 bool include = false;
                 for (int g = 0; g < groups.Count; g++)

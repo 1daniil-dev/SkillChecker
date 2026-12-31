@@ -1,8 +1,13 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using SkillChecker.Common.Models;
 
 namespace SkillChecker.Data
 {
+    public sealed record WorkSummary(Guid SubmissionId, Guid? RunId, Guid? ParticipantId,
+        string StudentName, string Group, string TestName, DateTime Date,
+        int TotalQuestions, int CorrectAnswers, double Score, int Answered);
+
     public sealed class WorkStore(string path)
     {
         public void Save(Guid submissionId, int versionId, TestResult work)
@@ -68,10 +73,15 @@ namespace SkillChecker.Data
             };
         }
 
-        public List<WorkRow> List()
+        public List<WorkSummary> List()
         {
             using var db = new StorageContext(path);
-            return db.Results.AsNoTracking().OrderByDescending(w => w.Date).ToList();
+            // Считаем вопросы, а не отдельные выбранные варианты. Подробности загружаются только в Find.
+            return db.Results.OrderByDescending(w => w.Date)
+                .Select(w => new WorkSummary(w.SubmissionId, w.RunId, w.ParticipantId,
+                    w.StudentName, w.Group, w.TestName, w.Date, w.TotalQuestions, w.CorrectAnswers, w.Score,
+                    w.Answers.Count(a => a.Selections.Any() || (a.TextAnswer != "" && Regex.IsMatch(a.TextAnswer, @"\S")))))
+                .ToList();
         }
 
         public bool IsRemoved(Guid id)
