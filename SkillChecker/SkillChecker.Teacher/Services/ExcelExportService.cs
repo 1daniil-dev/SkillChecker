@@ -6,6 +6,9 @@ namespace SkillChecker.Teacher.Services;
 
 public static class ExcelExportService
 {
+    public static void Save(string path, byte[] workbook) =>
+        ExportFile.Write(path, stream => stream.Write(workbook));
+
     public static byte[] BuildRun(Models.RunReport report)
     {
         using var workbook = new XLWorkbook();
@@ -78,9 +81,8 @@ public static class ExcelExportService
 
         ws.Columns().AdjustToContents();
 
-        MemoryStream ms = new MemoryStream();
+        using var ms = new MemoryStream();
         workbook.SaveAs(ms);
-        ms.Position = 0;
         return ms.ToArray();
     }
 }

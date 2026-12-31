@@ -7,22 +7,11 @@ namespace SkillChecker.Teacher.Services
     {
         public static void Save(string path, string json)
         {
-            path = Path.GetFullPath(path);
-            string temp = Path.Combine(Path.GetDirectoryName(path)!, Path.GetRandomFileName());
-            var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            try
+            ExportFile.Write(path, stream =>
             {
-                using (file)
-                using (var writer = new StreamWriter(file, Encoding.UTF8))
-                    writer.Write(json);
-
-                File.Move(temp, path, true);
-            }
-            catch
-            {
-                File.Delete(temp);
-                throw;
-            }
+                using var writer = new StreamWriter(stream, Encoding.UTF8, leaveOpen: true);
+                writer.Write(json);
+            });
         }
     }
 }

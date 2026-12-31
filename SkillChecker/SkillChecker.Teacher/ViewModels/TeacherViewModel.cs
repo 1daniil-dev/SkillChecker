@@ -872,7 +872,7 @@ namespace SkillChecker.Teacher.ViewModels
             if (dialog.ShowDialog() != true) return;
 
             byte[] bytes = ExcelExportService.BuildExcel(results);
-            File.WriteAllBytes(dialog.FileName, bytes);
+            ExcelExportService.Save(dialog.FileName, bytes);
             SkillChecker.Desktop.NoticeWindow.Present("Сохранено: " + dialog.FileName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 

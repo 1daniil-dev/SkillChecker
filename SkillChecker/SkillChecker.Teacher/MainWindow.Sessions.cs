@@ -6,7 +6,6 @@ using SkillChecker.Teacher.Views;
 using SkillChecker.Desktop;
 using SkillChecker.Teacher.Models;
 using SkillChecker.Teacher.Services;
-using System.IO;
 
 namespace SkillChecker.Teacher
 {
@@ -228,7 +227,7 @@ namespace SkillChecker.Teacher
             {
                 var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "results.xlsx" };
                 if (dialog.ShowDialog(this) != true || _viewModel.Report is not RunReport report) return;
-                File.WriteAllBytes(dialog.FileName, ExcelExportService.BuildRun(report));
+                ExcelExportService.Save(dialog.FileName, ExcelExportService.BuildRun(report));
                 NoticeWindow.Present("Ведомость сохранена", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
             });
 
