@@ -880,25 +880,14 @@ namespace SkillChecker.Teacher.ViewModels
             }
 
             List<TestResult> list = new List<TestResult>();
+            var names = groups.ToDictionary(name => name, StringComparer.OrdinalIgnoreCase);
             foreach (var entity in Storage.List())
             {
-                bool include = false;
-                for (int g = 0; g < groups.Count; g++)
-                {
-                    if (entity.Group == groups[g])
-                    {
-                        include = true;
-                        break;
-                    }
-                }
-                if (!include)
-                {
-                    continue;
-                }
+                if (!names.TryGetValue(entity.Group.Trim(), out var group)) continue;
 
                 TestResult result = new TestResult();
                 result.StudentName = entity.StudentName;
-                result.Group = entity.Group;
+                result.Group = group;
                 result.TestName = entity.TestName;
                 result.Date = DateTime.SpecifyKind(entity.Date, DateTimeKind.Utc).ToLocalTime();
                 result.Score = entity.Score;

@@ -39,31 +39,14 @@ namespace SkillChecker.Teacher.Views
 
         private void BuildGroups(List<ResultRow> results)
         {
-            for (int i = 0; i < results.Count; i++)
+            foreach (var group in results.GroupBy(row => row.Group.Trim(), StringComparer.OrdinalIgnoreCase))
             {
-                string group = results[i].Group;
-                ExportGroupItem? item = null;
-                for (int j = 0; j < Groups.Count; j++)
+                string label = group.Key.Length == 0 ? "(без группы)" : group.Key;
+                int count = group.Count();
+                Groups.Add(new ExportGroupItem
                 {
-                    if (Groups[j].Group == group)
-                    {
-                        item = Groups[j];
-                        break;
-                    }
-                }
-                if (item == null)
-                {
-                    item = new ExportGroupItem();
-                    item.Group = group;
-                    Groups.Add(item);
-                }
-                item.Count++;
-            }
-
-            for (int i = 0; i < Groups.Count; i++)
-            {
-                string label = Groups[i].Group.Length > 0 ? Groups[i].Group : "(без группы)";
-                Groups[i].DisplayText = label + " (" + Groups[i].Count + ")";
+                    Group = group.Key, Count = count, DisplayText = $"{label} ({count})"
+                });
             }
         }
 
