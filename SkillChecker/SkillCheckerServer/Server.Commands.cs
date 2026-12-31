@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Models;
+using SkillChecker.Common.Models;
 using SkillChecker.Common.Protocol;
 
 namespace SkillCheckerServer
@@ -58,14 +58,13 @@ namespace SkillCheckerServer
                 if (request.Type is RunState.Command or RunState.Leave) return SessionStatus(request, connection, session);
                 if (request.Type == Commands.GetTest && request.Payload.ValueKind == System.Text.Json.JsonValueKind.Object)
                     return SessionQuestions(request, connection, session);
-                LoadSettings();
-                ReloadTestsIfNeeded();
+                var catalog = Library.Settings();
                 if (request.Type == Commands.GetTests)
                 {
                     var tests = new List<TestListing>();
-                    foreach (string name in _tests.Keys)
+                    foreach (string name in catalog.Keys)
                     {
-                        _testSettings.TryGetValue(name, out var settings);
+                        catalog.TryGetValue(name, out var settings);
                         if (!TestSettings.IsValidDuration(settings?.TimeMinutes ?? 0)) continue;
                         if (_run == null && (_access?.Contains(name) ?? settings?.Visible != false))
                             tests.Add(new TestListing(name, _access == null ? settings?.StartTime : null, settings?.TimeMinutes ?? 0));
@@ -92,12 +91,13 @@ namespace SkillCheckerServer
                     // Старые клиенты не сообщают об отказе при выборе другого теста.
                     if (active.RequiresId) return request.Error("Сначала завершите начатый тест.");
                 }
-                _testSettings.TryGetValue(testName, out var config);
+                catalog.TryGetValue(testName, out var config);
                 if (!TestSettings.IsValidDuration(config?.TimeMinutes ?? 0))
                     return request.Error("Некорректная длительность теста. Обратитесь к преподавателю.");
-                if (_run != null || !_tests.TryGetValue(testName, out var questions) || !(_access?.Contains(testName) ?? config?.Visible != false))
+                if (_run != null || config == null || !(_access?.Contains(testName) ?? config?.Visible != false))
                     return request.Error("Тест недоступен.");
 
+                var questions = Library.Read(testName);
                 var views = new List<QuestionView>();
                 DateTime? waitUntil = _access == null && config?.StartTime > DateTime.Now ? config.StartTime : null;
                 if (waitUntil == null)

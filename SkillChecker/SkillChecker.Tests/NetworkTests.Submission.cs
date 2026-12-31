@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Protocol;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
 
 namespace SkillChecker.Tests
@@ -46,16 +46,14 @@ namespace SkillChecker.Tests
 
             Assert.Null(Assert.Single(_server.GetRoom()!.Members).Score);
             Assert.False(Assert.Single(_server.Monitor.Snapshot()).Completed);
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             Assert.Empty(db.Results);
-            if (Directory.Exists(_server.ResultsFolderPath))
-                Assert.Empty(Directory.GetFiles(_server.ResultsFolderPath, "*.json"));
+
 
             Assert.Equal(100, (await SubmitAsync(client, work)).Score);
             await Assert.ThrowsAsync<ServerReplyException>(() => SubmitAsync(client, work));
             await Assert.ThrowsAsync<ServerReplyException>(() => QuestionsAsync(client, id));
             Assert.Equal(student.SessionId, Assert.Single(db.Results).ParticipantId);
-            Assert.Single(Directory.GetFiles(_server.ResultsFolderPath, "*.json"));
         }
 
         [Theory]
@@ -111,7 +109,7 @@ namespace SkillChecker.Tests
             var row = Assert.Single(_server.Monitor.Snapshot());
             Assert.True(row.Completed);
             Assert.Equal(0, row.Progress.Answered);
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             Assert.Null(Assert.Single(db.Results).RunId);
         }
     }

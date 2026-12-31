@@ -1,6 +1,9 @@
 ﻿using System.IO;
 using ClosedXML.Excel;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using SkillChecker.Common.Models;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
 using SkillChecker.Teacher.Models;
 using SkillChecker.Teacher.Services;
@@ -64,6 +67,67 @@ namespace SkillChecker.Desktop.Tests
             Assert.Equal(2, sheet.Cell(2, 6).GetDouble());
             Assert.Equal(4, sheet.Cell(2, 7).GetDouble());
             Assert.Equal(50, sheet.Cell(2, 8).GetDouble());
+        }
+
+        [Theory]
+        [InlineData(false, false, " \t\r\n\u00A0", 0)]
+        [InlineData(true, false, "Рим", 2)]
+        [InlineData(true, true, "   ", 2)]
+        [InlineData(true, true, "Рим", 3)]
+        public void HistoryExportsAnsweredCountBeforeAndAfterOpeningWork(bool single, bool multiple, string text, int expected)
+        {
+            string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".db");
+            using var db = new StorageContext(path);
+            try
+            {
+                db.Database.Migrate();
+                var library = new SqliteLibrary(path);
+                library.Save("Сети", [
+                    new() { Text = "А", Options = ["Да", "Нет"], CorrectAnswerIndex = 0 },
+                    new() { Text = "Б", Type = QuestionTypes.Multiple, Options = ["А", "Б", "В"], CorrectAnswerIndices = [0, 1] },
+                    new() { Text = "В", Type = QuestionTypes.Text, AcceptableAnswers = ["Париж"] }
+                ]);
+                int version = library.Read("Сети").VersionId;
+                var session = new RunEntity
+                {
+                    Id = Guid.NewGuid(), StartedAt = DateTime.Now,
+                    Details = new RunDetails(new RunOptions("Сети", "ИС", 30), 3, [_student])
+                };
+                var runs = new RunStore(path);
+                runs.Save(session.Id, version, session.StartedAt, session.Details);
+                var id = Guid.NewGuid();
+                new WorkStore(path).Save(id, version, new TestResult
+                {
+                    RunId = session.Id, ParticipantId = _student.Id, StudentName = _student.Name, Group = _student.Group,
+                    TestName = "Сети", TotalQuestions = 3,
+                    Answers = [
+                        new() { SelectedIndex = single ? 1 : -1 },
+                        new() { SelectedIndices = multiple ? [0, 2] : [] },
+                        new() { TextAnswer = text }
+                    ]
+                });
+
+                var history = new WorkStore(path);
+                var row = ResultRow.FromHistory(Assert.Single(history.List()));
+                var report = Assert.Single(RunReport.Build([session], [row]));
+                void CheckProgress()
+                {
+                    using var book = new XLWorkbook(new MemoryStream(ExcelExportService.BuildRun(report)));
+                    Assert.Equal(expected, book.Worksheet(1).Cell(2, 5).GetDouble());
+                    Assert.Equal(expected, row.Answered);
+                    Assert.Equal(0, row.CorrectAnswers);
+                }
+
+                Assert.Empty(row.Answers);
+                CheckProgress();
+                row.Answers = history.Find(id)!.Answers;
+                CheckProgress();
+            }
+            finally
+            {
+                SqliteConnection.ClearPool((SqliteConnection)db.Database.GetDbConnection());
+                File.Delete(path);
+            }
         }
 
         [Fact]

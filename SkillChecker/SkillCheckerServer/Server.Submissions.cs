@@ -1,8 +1,7 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text.Json;
 using SkillChecker.Common.Models;
 using SkillChecker.Common.Protocol;
-using SkillChecker.Data;
 
 namespace SkillCheckerServer
 {
@@ -16,7 +15,7 @@ namespace SkillCheckerServer
                 return request.Error("Не заполнены данные работы.");
 
             TestResult result;
-            string file;
+            Guid key = submissionId ?? Guid.NewGuid();
             Grade grade;
             bool notify;
             lock (_stateLock)
@@ -29,34 +28,29 @@ namespace SkillCheckerServer
                 }
 
                 string? fingerprint = null;
-                string? receipt = null;
-                bool recorded = false;
-                if (submissionId is Guid id)
+                TestResult? previous = null;
+                if (submissionId.HasValue)
                 {
-                    receipt = $"result_{id:N}.json";
+                    if (Works.IsRemoved(key)) return request.Error("Работа удалена преподавателем.");
                     var bytes = JsonSerializer.SerializeToUtf8Bytes(new { session, data });
                     fingerprint = Convert.ToHexString(SHA256.HashData(bytes));
-                    using var db = new AppDbContext(DbPath);
-                    recorded = db.Results.Any(row => row.SourceFile == receipt);
+                    previous = Works.Find(key);
                 }
 
-                // Подтверждение уже принятой работы доступно и после закрытия приёма.
-                if (receipt != null && File.Exists(Path.Combine(ResultsFolderPath, receipt)))
+                notify = previous == null;
+                if (previous != null)
                 {
-                    file = receipt;
-                    var saved = JsonSerializer.Deserialize<TestResult>(File.ReadAllText(Path.Combine(ResultsFolderPath, file)));
-                    if (saved == null || saved.SubmissionFingerprint != fingerprint)
+                    if (previous.SubmissionFingerprint != fingerprint)
                         return request.Error("Идентификатор сдачи принадлежит другой работе.");
-                    result = saved;
+                    result = previous;
                     grade = GradeFor(result);
                 }
                 else
                 {
-                    if (recorded)
-                        return request.Error("Работа уже записана, но её файл недоступен. Обратитесь к преподавателю.");
-                    var error = ValidateSubmission(data, session, out var questions);
+                    var error = ValidateSubmission(data, session, out var questions, out var versionId);
                     if (error != null) return request.Error(error);
 
+                    if (versionId is null or <= 0) return request.Error("Версия теста недоступна.");
                     result = CalculateResult(data.StudentName, data.Group, data.TestName, questions, data.Answers, data.TextAnswers);
                     result.RunId = data.RunId;
                     result.SubmissionFingerprint = fingerprint;
@@ -65,20 +59,17 @@ namespace SkillCheckerServer
                         SaveRoster();
                         result.ParticipantId = session;
                     }
-                    file = SaveResultToFile(result, receipt);
+                    Works.Save(key, versionId.Value, result);
                     grade = GradeFor(result);
                     if (data.RunId.HasValue && _run != null)
                     {
                         _run.MarkSubmitted(session);
-                        _members[session] = _members[session] with { Score = result.Score, File = file };
+                        _members[session] = _members[session] with { Score = result.Score, SubmissionId = key };
                         _grades[session] = grade;
                     }
                     if (!data.RunId.HasValue) _independent.Remove(session);
                 }
 
-                // Если запись SQLite прервалась после сохранения JSON, завершаем её при повторе.
-                notify = !recorded;
-                if (notify) SaveResultToDb(result, file);
                 if (result.RunId.HasValue && _run?.Id == result.RunId && !_run.CanReview)
                     grade = grade with { Answers = new List<GradedAnswer>() };
             }
@@ -89,7 +80,7 @@ namespace SkillCheckerServer
                     !string.IsNullOrWhiteSpace(answer.TextAnswer));
                 Monitor.Complete(connection, session, data.TestName, answered, result.TotalQuestions);
             }
-            if (notify) ResultSubmitted?.Invoke(result, file);
+            if (notify) ResultSubmitted?.Invoke(result, key);
             return request.Reply(Commands.Result, grade);
         }
 
@@ -105,8 +96,9 @@ namespace SkillCheckerServer
             return new Grade(result.Score, result.CorrectAnswers, graded);
         }
 
-        private string? ValidateSubmission(Submission data, Guid session, out List<Question> questions)
+        private string? ValidateSubmission(Submission data, Guid session, out List<Question> questions, out int? versionId)
         {
+            versionId = null;
             questions = new List<Question>();
             if (data.AttemptId.HasValue && data.RunId.HasValue) return "Некорректная попытка.";
             if (data.RunId.HasValue)
@@ -115,6 +107,7 @@ namespace SkillCheckerServer
                     !_run.CanSubmit(session, DateTimeOffset.UtcNow))
                     return "Приём работы закрыт.";
                 questions = _runQuestions;
+                versionId = RunVersionId;
             }
             else if (_independent.TryGetValue(session, out var attempt) && attempt.Test == data.TestName)
             {
@@ -126,15 +119,16 @@ namespace SkillCheckerServer
                     return "Время приёма работы истекло.";
                 }
                 questions = attempt.Questions;
+                versionId = attempt.VersionId;
             }
             else
             {
-                LoadSettings();
-                _testSettings.TryGetValue(data.TestName, out var settings);
-                if (data.AttemptId.HasValue || _run != null || _access != null || !_tests.TryGetValue(data.TestName, out var legacy) ||
-                    settings?.Visible == false || settings?.StartTime > DateTime.Now)
+                if (data.AttemptId.HasValue || _run != null || _access != null ||
+                    !Library.Settings().TryGetValue(data.TestName, out var settings) || !settings.Visible || settings.StartTime > DateTime.Now)
                     return "Тест недоступен.";
+                var legacy = Library.Read(data.TestName);
                 questions = legacy;
+                versionId = legacy.VersionId;
             }
             if (data.Answers.Count != questions.Count || data.TextAnswers.Count != questions.Count)
                 return "Число ответов не совпадает с числом вопросов.";

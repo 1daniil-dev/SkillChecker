@@ -1,4 +1,4 @@
-﻿<Window Foreground="{DynamicResource Ink}" x:Class="SkillChecker.Teacher.MainWindow"
+<Window Foreground="{DynamicResource Ink}" x:Class="SkillChecker.Teacher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="SkillChecker — Панель преподавателя" Height="860" Width="1296"
@@ -488,6 +488,8 @@
                             <RadioButton Style="{StaticResource FilterButton}" Tag="3" Content="{Binding LostLabel}"/>
                         </StackPanel>
                         <Button DockPanel.Dock="Right" Visibility="{Binding WaitingVisible}" Content="Вид учащегося" Click="StudentPreview" Style="{StaticResource RoomLink}"/>
+                        <Button DockPanel.Dock="Right" Content="Удалить запуск" Visibility="{Binding ReportVisible}" Click="DeleteRun"
+                                Margin="20,0,0,0" Style="{StaticResource RoomLink}" Foreground="{DynamicResource Bad}"/>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding RoomCount}" Visibility="{Binding ReportVisible}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
                         <TextBlock Text="Результаты группы" Visibility="{Binding ReportVisible}" FontSize="23" VerticalAlignment="Center" FontWeight="SemiBold"/>
                         <StackPanel Orientation="Horizontal" Visibility="{Binding ClockVisible}">
@@ -692,6 +694,7 @@
                                                             <MenuItem Style="{StaticResource TestAction}" Header="Предпросмотр" Tag="&#xE890;" Command="{Binding PreviewTestCommand}"/>
                                                             <MenuItem Style="{StaticResource TestAction}" Header="Настройки" Tag="&#xE713;" Command="{Binding SettingsTestCommand}"/>
                                                             <MenuItem Style="{StaticResource TestAction}" Header="Дублировать" Tag="&#xE8C8;" Command="{Binding DuplicateTestCommand}"/>
+                                                            <MenuItem Style="{StaticResource TestAction}" Header="Экспортировать в JSON" Tag="&#xE74E;" Command="{Binding ExportTestCommand}"/>
                                                             <MenuItem Style="{StaticResource TestAction}" Header="Удалить" Tag="&#xE74D;" Command="{Binding DeleteTestCommand}" Foreground="{DynamicResource Bad}"/>
                                                         </ContextMenu>
                                                     </Button.ContextMenu>

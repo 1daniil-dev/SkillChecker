@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
@@ -154,7 +154,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.True(confirmed);
             server.Stop();
             session.RestartWithoutCode(0);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Equal(work.RunId, Assert.Single(db.Results).RunId);
             Assert.Null(session.Server.GetRoom());
         });

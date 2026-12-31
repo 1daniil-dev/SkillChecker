@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Protocol;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
 
 namespace SkillChecker.Teacher.Models
@@ -19,7 +19,7 @@ namespace SkillChecker.Teacher.Models
 
         private RunReport(RunEntity run, IEnumerable<ResultRow> results)
         {
-            var details = run.ReadDetails();
+            var details = run.Details;
             Id = run.Id;
             StartedAt = run.StartedAt;
             Questions = details.Questions;

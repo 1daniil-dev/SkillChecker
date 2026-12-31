@@ -1,10 +1,10 @@
-﻿using SkillChecker.Common.Models;
+using SkillChecker.Common.Models;
 using SkillChecker.Data;
 using SkillChecker.Common.Protocol;
 
 namespace SkillCheckerServer
 {
-    public sealed record RoomMember(Guid Id, string Name, string Group, double? Score, string? File = null);
+    public sealed record RoomMember(Guid Id, string Name, string Group, double? Score, Guid? SubmissionId = null);
     public sealed record RoomSnapshot(RunState State, RunOptions Options, List<RoomMember> Members);
     public sealed record ShutdownStatus(RunOptions? Room, RunStage? Stage, int Participants, int Submitted,
         int OpenTests, int IndependentAttempts);
@@ -13,9 +13,11 @@ namespace SkillCheckerServer
     {
         private TestingSession? _run;
         private List<Question> _runQuestions = new();
+        private int? RunVersionId => (_runQuestions as VersionQuestions)?.VersionId;
         private readonly Dictionary<Guid, RoomMember> _members = new();
         private readonly Dictionary<Guid, Grade> _grades = new();
-        private readonly Dictionary<Guid, (DateTimeOffset Until, SessionReply Reply)> _reviews = new();
+        private sealed record PendingReview(Guid SubmissionId, DateTimeOffset Until, SessionReply Reply);
+        private readonly Dictionary<Guid, PendingReview> _reviews = new();
         private HashSet<string>? _access;
 
         private int _savedCount = -1;
@@ -32,7 +34,7 @@ namespace SkillCheckerServer
                 var member = _members[id];
                 participants.Add(new RunParticipant(id, member.Name, member.Group));
             }
-            RunEntity.Save(DbPath, _run.Id, start.LocalDateTime,
+            Runs.Save(_run.Id, RunVersionId ?? throw new InvalidOperationException("Не найдена версия теста."), start.UtcDateTime,
                 new RunDetails(_run.Options, _runQuestions.Count, participants));
             _savedCount = count;
             _savedMinutes = _run.Options.Minutes;
@@ -53,14 +55,11 @@ namespace SkillCheckerServer
             lock (_stateLock)
             {
                 if (_run != null || _access?.Count > 0) throw new InvalidOperationException("Сначала закройте предыдущий доступ.");
-                LoadAllTests();
-                if (!_tests.TryGetValue(options.Test, out var questions) || questions.Count == 0)
-                    throw new InvalidOperationException("Выберите непустой тест.");
+                if (!Library.Exists(options.Test)) throw new InvalidOperationException("Выберите непустой тест.");
+                var questions = Library.Read(options.Test);
                 _run = new TestingSession(options, DateTimeOffset.UtcNow, Monitor.IsOnline);
                 _savedCount = -1;
                 _runQuestions = questions;
-                _members.Clear();
-                _grades.Clear();
                 SettingsChanged?.Invoke();
             }
         }
@@ -97,6 +96,44 @@ namespace SkillCheckerServer
             }
         }
 
+        public void DeleteWork(Guid submissionId)
+        {
+            lock (_stateLock)
+            {
+                if (_members.Values.Any(member => member.SubmissionId == submissionId))
+                    throw new InvalidOperationException("Перед удалением работы закройте текущее тестирование.");
+                Works.Delete(submissionId);
+                foreach (var review in _reviews)
+                    if (review.Value.SubmissionId == submissionId) _reviews.Remove(review.Key);
+            }
+        }
+
+        public void ClearHistory()
+        {
+            lock (_stateLock)
+            {
+                if (_run != null || _access?.Count > 0)
+                    throw new InvalidOperationException("Сначала закройте текущее тестирование или самостоятельный доступ.");
+                Works.Clear();
+                _reviews.Clear();
+            }
+        }
+
+        public void DeleteRun(Guid id, int expectedCount)
+        {
+            lock (_stateLock)
+            {
+                if (_run != null && (_run.Id != id || _run.Stage != RunStage.Finished))
+                    throw new InvalidOperationException("Сначала завершите текущее тестирование.");
+                if (Works.List().Count(w => w.RunId == id) != expectedCount)
+                    throw new InvalidOperationException("Число работ изменилось. Обновите результаты и повторите удаление.");
+                if (_run != null) CloseRoom();
+                Works.DeleteRun(id);
+                foreach (var review in _reviews.Where(pair => pair.Value.Reply.State?.Id == id).ToList())
+                    _reviews.Remove(review.Key);
+            }
+        }
+
         public void CloseRoom()
         {
             lock (_stateLock)
@@ -110,9 +147,15 @@ namespace SkillCheckerServer
                     SaveRoster();
                     foreach (var item in _reviews)
                         if (item.Value.Until <= now) _reviews.Remove(item.Key);
-                    foreach (var item in _grades)
-                        _reviews[item.Key] = (now.AddMinutes(10), new SessionReply(StateFor(_run, item.Key, now), item.Value));
+                    foreach (var member in _members.Values)
+                    {
+                        if (member.SubmissionId is not Guid submissionId) continue;
+                        var reply = new SessionReply(StateFor(_run, member.Id, now), _grades[member.Id]);
+                        _reviews[member.Id] = new PendingReview(submissionId, now.AddMinutes(10), reply);
+                    }
                 }
+                _members.Clear();
+                _grades.Clear();
                 _run = null;
                 _access = new HashSet<string>();
                 SettingsChanged?.Invoke();

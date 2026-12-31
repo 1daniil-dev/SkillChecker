@@ -1,18 +1,18 @@
-﻿using System.Windows;
+using System.Windows;
 using SkillChecker.Common.Protocol;
 using SkillCheckerServer;
 using SkillChecker.Teacher.Models;
 
 namespace SkillChecker.Teacher.ViewModels
 {
-    public record Participant(Guid Id, string Name, string Group, string Progress, string Status, string Score, string? File)
+    public record Participant(Guid Id, string Name, string Group, string Progress, string Status, string Score, Guid? SubmissionId)
     {
         public int Number { get; init; }
         public string Correct { get; init; } = "—";
         public double Fraction { get; init; }
         public bool Offline => Status == "Нет связи";
-        public bool Done => File != null;
-        public Visibility Details => File == null ? Visibility.Collapsed : Visibility.Visible;
+        public bool Done => SubmissionId != null;
+        public Visibility Details => SubmissionId == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     public partial class TeacherViewModel
@@ -150,6 +150,17 @@ namespace SkillChecker.Teacher.ViewModels
             RefreshRoom(true);
         }
 
+        public void DeleteReport(Guid id, int expectedCount)
+        {
+            if (ReportId != id) throw new InvalidOperationException("Откройте нужный запуск заново.");
+            _server.DeleteRun(id, expectedCount);
+            Room = null;
+            ReportId = null;
+            SelectedResult = null;
+            LoadResults();
+            RefreshRoom(true);
+        }
+
         public void OpenHistory(Guid? id)
         {
             if (Room != null) _server.CloseRoom();
@@ -182,7 +193,7 @@ namespace SkillChecker.Teacher.ViewModels
                     var work = entry.Work;
                     rows.Add(new Participant(entry.Id, entry.Name, entry.Group,
                         work == null ? "—" : $"{work.Answered}/{work.TotalQuestions}",
-                        work == null ? "Нет работы" : "Завершил", work?.ScoreText ?? "Нет работы", work?.FileName)
+                        work == null ? "Нет работы" : "Завершил", work?.ScoreText ?? "Нет работы", work?.SubmissionId)
                         { Number = rows.Count + 1, Correct = work?.CorrectText ?? "—" });
                 }
             }
@@ -203,11 +214,11 @@ namespace SkillChecker.Teacher.ViewModels
                     string status = member.Score.HasValue ? "Завершил" :
                         item?.Connected != true ? "Нет связи" : state.Stage == RunStage.Waiting ? "На связи" :
                         item.Progress.Stage == StudentStage.Reviewing ? "Проверяет" : "Проходит";
-                    var result = member.File == null ? null : Results.FirstOrDefault(r => r.FileName == member.File);
+                    var result = member.SubmissionId == null ? null : Results.FirstOrDefault(r => r.SubmissionId == member.SubmissionId);
                     int answered = result?.Answered ?? item?.Progress.Answered ?? 0;
                     rows.Add(new Participant(member.Id, member.Name, member.Group,
                         $"{answered}/{state.Questions}",
-                        status, member.Score?.ToString("0.#") is string score ? score + "%" : "—", member.File)
+                        status, member.Score?.ToString("0.#") is string score ? score + "%" : "—", member.SubmissionId)
                     {
                         Number = rows.Count + 1,
                         Correct = result?.CorrectText ?? "—",

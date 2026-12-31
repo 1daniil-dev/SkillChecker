@@ -1,4 +1,4 @@
-﻿using SkillChecker.Data;
+using SkillChecker.Data;
 using SkillChecker.ViewModels;
 
 namespace SkillChecker.Desktop.Tests
@@ -32,7 +32,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.False(student.HasIndependentAttempt);
             Assert.Equal(!restart, student.IsConnected);
             Assert.Equal(0, session.Server.GetShutdownStatus()!.IndependentAttempts);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Empty(db.Results);
         });
 
@@ -82,7 +82,7 @@ namespace SkillChecker.Desktop.Tests
             await session.UntilAsync(() => !student.Busy && student.AppState == AppState.Result);
             Assert.False(student.SubmissionPending);
             Assert.False(student.HasIndependentAttempt);
-            using var db = new AppDbContext(session.Server.DbPath);
+            using var db = new StorageContext(session.Server.DbPath);
             Assert.Equal(0, Assert.Single(db.Results).CorrectAnswers);
         });
     }

@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using SkillChecker.Common.Models;
@@ -13,7 +13,15 @@ namespace SkillChecker.Desktop.Tests
         private readonly WpfThread _wpf;
         private readonly string _folder = Directory.CreateTempSubdirectory("SkillChecker-Editor-").FullName;
 
-        public TestEditorTests(WpfThread wpf) => _wpf = wpf;
+        private readonly SkillChecker.Data.SqliteLibrary _library;
+        private string DatabasePath => Path.Combine(_folder, "editor.db");
+
+        public TestEditorTests(WpfThread wpf)
+        {
+            _wpf = wpf;
+            SkillChecker.Data.StorageBootstrap.Initialize(DatabasePath);
+            _library = new SkillChecker.Data.SqliteLibrary(DatabasePath);
+        }
 
         private static T Control<T>(TestEditorWindow window, string name) =>
             Assert.IsType<T>(window.FindName(name));
@@ -31,7 +39,7 @@ namespace SkillChecker.Desktop.Tests
 
         private Task WithEditor(Action<TestEditorWindow> test) => _wpf.RunAsync(() =>
         {
-            var editor = new TestEditorWindow(_folder, null);
+            var editor = new TestEditorWindow(_library, null);
             try
             {
                 Control<TextBox>(editor, "NameBox").Text = "Проверка";
@@ -55,7 +63,7 @@ namespace SkillChecker.Desktop.Tests
             Control<TextBox>(editor, "NameBox").Text = name;
             Click(editor, "SaveButton");
             Assert.Contains(message, Control<TextBlock>(editor, "ErrorText").Text);
-            Assert.Empty(Directory.GetFiles(_folder));
+            Assert.Empty(_library.Names());
         });
 
         [Theory]
@@ -78,7 +86,7 @@ namespace SkillChecker.Desktop.Tests
             Assert.True(error.IsVisible);
             Assert.Contains("Вопрос 1", error.Text);
             Assert.Contains("должны различаться", error.Text);
-            Assert.Empty(Directory.GetFiles(_folder));
+            Assert.Empty(_library.Names());
         });
 
         [Fact]
@@ -100,7 +108,7 @@ namespace SkillChecker.Desktop.Tests
             Click(editor, "SaveButton");
             Assert.Empty(editor.Questions);
             Assert.Contains("хотя бы один вопрос", Control<TextBlock>(editor, "ErrorText").Text);
-            Assert.Empty(Directory.GetFiles(_folder));
+            Assert.Empty(_library.Names());
         });
 
         [Theory]
@@ -125,7 +133,7 @@ namespace SkillChecker.Desktop.Tests
             Click(editor, "SaveButton");
             Assert.Same(invalid, list.SelectedItem);
             Assert.Contains(message, Control<TextBlock>(editor, "ErrorText").Text);
-            Assert.Empty(Directory.GetFiles(_folder));
+            Assert.Empty(_library.Names());
         });
 
         [Fact]
@@ -137,7 +145,7 @@ namespace SkillChecker.Desktop.Tests
             question.AcceptableText = "  \r\n\t";
             Click(editor, "SaveButton");
             Assert.Contains("допустимый ответ", Control<TextBlock>(editor, "ErrorText").Text);
-            Assert.Empty(Directory.GetFiles(_folder));
+            Assert.Empty(_library.Names());
         });
 
         private static void SaveDialog(TestEditorWindow window)
@@ -158,7 +166,7 @@ namespace SkillChecker.Desktop.Tests
         [Fact]
         public Task CreateReopenAndEditPreservesAllQuestionTypes() => _wpf.RunAsync(() =>
         {
-            var editor = new TestEditorWindow(_folder, null);
+            var editor = new TestEditorWindow(_library, null);
             Control<TextBox>(editor, "NameBox").Text = " Проверка ";
             FillSingle(editor.Questions[0]);
             Click(editor, "AddQuestionButton");
@@ -178,28 +186,31 @@ namespace SkillChecker.Desktop.Tests
             text.AcceptableText = " Рим \r\n \n Roma ";
             SaveDialog(editor);
 
-            var file = Assert.Single(Directory.GetFiles(_folder));
-            Assert.Equal("Проверка.json", Path.GetFileName(file));
-            var original = TestDocument.Parse(File.ReadAllText(file));
-            Assert.Equal("Сколько будет 2 + 2?", original.Questions[0].Text);
-            Assert.Equal(new[] { "3", "4" }, original.Questions[0].Options);
-            Assert.Equal(1, original.Questions[0].CorrectAnswerIndex);
-            Assert.Equal(new[] { 0, 2 }, original.Questions[1].CorrectAnswerIndices);
-            Assert.Equal(new[] { "Рим", "Roma" }, original.Questions[2].AcceptableAnswers);
+            Assert.Equal("Проверка", Assert.Single(_library.Names()));
+            var original = _library.Read("Проверка");
+            Assert.Equal("Сколько будет 2 + 2?", original[0].Text);
+            Assert.Equal(new[] { "3", "4" }, original[0].Options);
+            Assert.Equal(1, original[0].CorrectAnswerIndex);
+            Assert.Equal(new[] { 0, 2 }, original[1].CorrectAnswerIndices);
+            Assert.Equal(new[] { "Рим", "Roma" }, original[2].AcceptableAnswers);
 
-            var reopened = new TestEditorWindow(_folder, "Проверка");
+            var reopened = new TestEditorWindow(_library, "Проверка");
             Assert.True(Control<TextBox>(reopened, "NameBox").IsReadOnly);
             Assert.True(reopened.Questions[0].Options[1].IsCorrect);
             Assert.Equal(new[] { true, false, true }, reopened.Questions[1].Options.Select(o => o.IsCorrect));
             Assert.Equal("Рим\nRoma", reopened.Questions[2].AcceptableText);
             reopened.Questions[0].Text = "Дважды два";
             SaveDialog(reopened);
-            var modified = TestDocument.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(_folder))));
-            Assert.Equal("Дважды два", modified.Questions[0].Text);
-            Assert.Equal(new[] { 0, 2 }, modified.Questions[1].CorrectAnswerIndices);
-            Assert.Equal(new[] { "Рим", "Roma" }, modified.Questions[2].AcceptableAnswers);
+            var modified = _library.Read("Проверка");
+            Assert.Equal("Дважды два", modified[0].Text);
+            Assert.Equal(new[] { 0, 2 }, modified[1].CorrectAnswerIndices);
+            Assert.Equal(new[] { "Рим", "Roma" }, modified[2].AcceptableAnswers);
         });
 
-        public void Dispose() => Directory.Delete(_folder, true);
+        public void Dispose()
+        {
+            SkillChecker.Data.StorageBootstrap.Release(DatabasePath);
+            Directory.Delete(_folder, true);
+        }
     }
 }

@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 namespace SkillChecker.Common.Models
 {
@@ -7,6 +7,27 @@ namespace SkillChecker.Common.Models
         public string? Name { get; set; }
         public List<Question> Questions { get; set; } = new();
         public TestSettings? Settings { get; set; }
+
+        private readonly HashSet<string> _provided = new(StringComparer.OrdinalIgnoreCase);
+
+        public TestSettings ResolveSettings(TestSettings? previous) => new()
+        {
+            StartTime = _provided.Contains(nameof(TestSettings.StartTime)) ? Settings!.StartTime : previous?.StartTime,
+            TimeMinutes = _provided.Contains(nameof(TestSettings.TimeMinutes)) ? Settings!.TimeMinutes : previous?.TimeMinutes ?? 0,
+            Visible = _provided.Contains(nameof(TestSettings.Visible)) ? Settings!.Visible : previous?.Visible ?? false
+        };
+
+        public static string Export(string name, List<Question> questions, TestSettings settings,
+            bool duration, bool start, bool access)
+        {
+            ValidateQuestions(questions);
+            var fields = new Dictionary<string, object?>();
+            if (duration) fields[nameof(TestSettings.TimeMinutes)] = settings.TimeMinutes;
+            if (start) fields[nameof(TestSettings.StartTime)] = settings.StartTime;
+            if (access) fields[nameof(TestSettings.Visible)] = settings.Visible;
+            return JsonSerializer.Serialize(new { Name = name, Questions = questions, Settings = fields },
+                new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        }
 
         public static TestDocument Parse(string json)
         {
@@ -23,6 +44,12 @@ namespace SkillChecker.Common.Models
                 test.Settings.StartTime = start.Kind == DateTimeKind.Unspecified
                     ? DateTime.SpecifyKind(start, DateTimeKind.Local)
                     : start.ToLocalTime();
+            if (test.Settings != null)
+            {
+                foreach (var member in document.RootElement.EnumerateObject())
+                    if (member.Name.Equals(nameof(Settings), StringComparison.OrdinalIgnoreCase) && member.Value.ValueKind == JsonValueKind.Object)
+                        foreach (var property in member.Value.EnumerateObject()) test._provided.Add(property.Name);
+            }
             ValidateQuestions(test.Questions);
             return test;
         }
@@ -43,8 +70,9 @@ namespace SkillChecker.Common.Models
             return options.Any(option => !seen.Add(option.Trim()));
         }
 
-        private static void ValidateQuestions(List<Question> questions)
+        public static void ValidateQuestions(List<Question> questions)
         {
+            if (questions.Count == 0) throw new JsonException("В тесте нет вопросов.");
             for (int i = 0; i < questions.Count; i++)
             {
                 var q = questions[i];

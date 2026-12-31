@@ -1,8 +1,5 @@
-﻿using System.Collections.ObjectModel;
-using System.IO;
-using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
+using SkillChecker.Data;
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using SkillChecker.Common.Models;
@@ -12,15 +9,16 @@ namespace SkillChecker.Teacher.Views
 {
     public partial class TestEditorWindow : Window
     {
-        private string _testsFolder;
+        private readonly SqliteLibrary _library;
+        private int? _version;
         private bool _isNew;
 
         public ObservableCollection<EditorQuestion> Questions { get; } = new ObservableCollection<EditorQuestion>();
 
-        public TestEditorWindow(string testsFolder, string? testName)
+        public TestEditorWindow(SqliteLibrary library, string? testName)
         {
             InitializeComponent();
-            _testsFolder = testsFolder;
+            _library = library;
             _isNew = testName == null;
             QuestionList.ItemsSource = Questions;
 
@@ -40,26 +38,11 @@ namespace SkillChecker.Teacher.Views
 
         private void LoadTest(string testName)
         {
-            string filePath = Path.Combine(_testsFolder, testName + ".json");
-            if (!File.Exists(filePath))
-            {
-                SkillChecker.Desktop.NoticeWindow.Present("Тест не найден: " + testName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Error);
-                Loaded += (_, _) => Close();
-                return;
-            }
-
             try
             {
-                string json = File.ReadAllText(filePath, Encoding.UTF8);
-                JsonSerializerOptions options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                List<Question>? list = JsonSerializer.Deserialize<List<Question>>(json, options);
-                if (list != null)
-                {
-                    for (int i = 0; i < list.Count; i++)
-                    {
-                        Questions.Add(ToEditorQuestion(list[i]));
-                    }
-                }
+                var list = _library.Read(testName);
+                _version = list.VersionId;
+                foreach (var question in list) Questions.Add(ToEditorQuestion(question));
                 Renumber();
                 if (Questions.Count > 0)
                 {
@@ -181,23 +164,16 @@ namespace SkillChecker.Teacher.Views
                 questions.Add(ToQuestion(Questions[i]));
             }
 
-            string filePath = Path.Combine(_testsFolder, name + ".json");
-            if (_isNew && File.Exists(filePath))
-            {
-                MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Тест «" + name + "» уже существует. Перезаписать?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                if (answer != MessageBoxResult.Yes)
-                {
-                    return;
-                }
-            }
-
-            JsonSerializerOptions options = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-            string json = JsonSerializer.Serialize(questions, options);
             try
             {
-                File.WriteAllText(filePath, json, Encoding.UTF8);
+                if (_isNew && _library.Exists(name))
+                {
+                    MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Тест «" + name + "» уже существует. Перезаписать?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (answer != MessageBoxResult.Yes) return;
+                }
+                _library.Save(name, questions, expectedVersion: _version);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            catch (Exception ex)
             {
                 ErrorText.Text = "Не удалось сохранить тест. " + ex.Message;
                 return;

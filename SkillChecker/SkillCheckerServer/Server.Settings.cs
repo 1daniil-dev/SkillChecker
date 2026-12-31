@@ -1,209 +1,32 @@
-﻿using System.Text;
-using System.Text.Json;
 using SkillChecker.Common.Models;
 
 namespace SkillCheckerServer
 {
     public partial class Server
     {
-        public void LoadAllTests()
-        {
-            lock (_stateLock)
-            {
-                _tests.Clear();
-
-                if (!Directory.Exists(_testsFolder)) return;
-
-                string[] files = Directory.GetFiles(_testsFolder, "*.json");
-                for (int i = 0; i < files.Length; i++)
-                {
-                    string name = Path.GetFileNameWithoutExtension(files[i]);
-                    if (!TestNameRules.IsValid(name)) continue;
-
-                    try
-                    {
-                        string json = File.ReadAllText(files[i], Encoding.UTF8);
-                        var questions = TestDocument.ReadQuestions(json);
-                        _tests[name] = questions;
-                        Log("Загружен тест: " + name + " (" + questions.Count + " вопросов)");
-                    }
-                    catch (Exception ex)
-                    {
-                        Log("Ошибка загрузки " + files[i] + ": " + ex.Message);
-                    }
-                }
-            }
-        }
-
-        private void LoadSettings()
-        {
-            lock (_stateLock)
-            {
-                if (!File.Exists(_settingsFile)) return;
-
-                try
-                {
-                    string json = File.ReadAllText(_settingsFile, Encoding.UTF8);
-                    JsonSerializerOptions options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                    Dictionary<string, JsonElement>? data = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json, options);
-                    if (data != null)
-                    {
-                        _testSettings.Clear();
-                        foreach (KeyValuePair<string, JsonElement> kvp in data)
-                        {
-                            TestSettings settings = new TestSettings();
-
-                            if (kvp.Value.ValueKind == JsonValueKind.Object)
-                            {
-                                JsonElement startElem;
-                                if (kvp.Value.TryGetProperty("StartTime", out startElem) && startElem.ValueKind == JsonValueKind.String)
-                                {
-                                    if (DateTime.TryParse(startElem.GetString(), out DateTime dt))
-                                    {
-                                        settings.StartTime = dt;
-                                    }
-                                }
-
-                                JsonElement timeElem;
-                                if (kvp.Value.TryGetProperty("TimeMinutes", out timeElem) && timeElem.ValueKind == JsonValueKind.Number)
-                                {
-                                    settings.TimeMinutes = timeElem.GetInt32();
-                                }
-
-                                JsonElement visibleElem;
-                                if (kvp.Value.TryGetProperty("Visible", out visibleElem) && (visibleElem.ValueKind == JsonValueKind.True || visibleElem.ValueKind == JsonValueKind.False))
-                                {
-                                    settings.Visible = visibleElem.GetBoolean();
-                                }
-                            }
-                            else if (kvp.Value.ValueKind == JsonValueKind.String)
-                            {
-                                if (DateTime.TryParse(kvp.Value.GetString(), out DateTime dt))
-                                {
-                                    settings.StartTime = dt;
-                                }
-                            }
-
-                            _testSettings[kvp.Key] = settings;
-                        }
-                        Log("Загружено настроек тестов: " + _testSettings.Count);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Log("Ошибка загрузки настроек: " + ex.Message);
-                }
-            }
-        }
-
-        private void SaveSettings()
-        {
-            lock (_stateLock)
-            {
-                Dictionary<string, object> data = new Dictionary<string, object>();
-                foreach (KeyValuePair<string, TestSettings> kvp in _testSettings)
-                {
-                    Dictionary<string, object> entry = new Dictionary<string, object>();
-                    if (kvp.Value.StartTime != null)
-                    {
-                        entry["StartTime"] = kvp.Value.StartTime.Value.ToString("o");
-                    }
-                    else
-                    {
-                        entry["StartTime"] = "";
-                    }
-                    entry["TimeMinutes"] = kvp.Value.TimeMinutes;
-                    entry["Visible"] = kvp.Value.Visible;
-                    data[kvp.Key] = entry;
-                }
-
-                JsonSerializerOptions options = new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-                };
-
-                string json = JsonSerializer.Serialize(data, options);
-                File.WriteAllText(_settingsFile, json, Encoding.UTF8);
-                SettingsChanged?.Invoke();
-            }
-        }
-
-        public Dictionary<string, TestSettings> GetTestSettings()
-        {
-            lock (_stateLock)
-            {
-                LoadSettings();
-
-                Dictionary<string, TestSettings> copy = new Dictionary<string, TestSettings>();
-                foreach (KeyValuePair<string, TestSettings> kvp in _testSettings)
-                {
-                    TestSettings settings = new TestSettings();
-                    settings.StartTime = kvp.Value.StartTime;
-                    settings.TimeMinutes = kvp.Value.TimeMinutes;
-                    settings.Visible = kvp.Value.Visible;
-                    copy[kvp.Key] = settings;
-                }
-                return copy;
-            }
-        }
+        public Dictionary<string, TestSettings> GetTestSettings() => Library.Settings();
 
         public void SaveTestSettings(string testName, DateTime? startTime, int timeMinutes, bool visible)
         {
-            lock (_stateLock)
+            Library.UpdateSettings(testName, new TestSettings
             {
-                if (!TestSettings.IsValidDuration(timeMinutes))
-                    throw new ArgumentOutOfRangeException(nameof(timeMinutes),
-                        $"Укажите длительность от 0 до {TestSettings.MaxMinutes} минут.");
-
-                TestSettings settings;
-                if (_testSettings.ContainsKey(testName))
-                {
-                    settings = _testSettings[testName];
-                }
-                else
-                {
-                    settings = new TestSettings();
-                }
-                settings.StartTime = startTime;
-                settings.TimeMinutes = timeMinutes;
-                settings.Visible = visible;
-                _testSettings[testName] = settings;
-
-                SaveSettings();
-                Log("Настройки теста сохранены: " + testName);
-            }
+                StartTime = startTime,
+                TimeMinutes = timeMinutes,
+                Visible = visible
+            });
+            SettingsChanged?.Invoke();
         }
 
-        public void RemoveTestSettings(string testName)
+        public void RemoveTestSettings(string testName) => SaveTestSettings(testName, null, 0, true);
+
+        public void ArchiveTest(string name)
         {
             lock (_stateLock)
             {
-                if (_testSettings.ContainsKey(testName))
-                {
-                    _testSettings.Remove(testName);
-                    SaveSettings();
-                    Log("Настройки теста удалены: " + testName);
-                }
+                Library.Remove(name);
+                _access?.Remove(name);
             }
-        }
-
-        private void ReloadTestsIfNeeded()
-        {
-            lock (_stateLock)
-            {
-                if (!Directory.Exists(_testsFolder)) return;
-                string[] files = Directory.GetFiles(_testsFolder, "*.json");
-                int testFileCount = 0;
-                for (int i = 0; i < files.Length; i++)
-                {
-                    if (TestNameRules.IsValid(Path.GetFileNameWithoutExtension(files[i]))) testFileCount++;
-                }
-                if (testFileCount != _tests.Count)
-                {
-                    LoadAllTests();
-                }
-            }
+            SettingsChanged?.Invoke();
         }
     }
 }

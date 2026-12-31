@@ -1,7 +1,4 @@
-﻿using System.Text;
-using System.Text.Json;
 using SkillChecker.Common.Models;
-using SkillChecker.Data;
 
 namespace SkillCheckerServer
 {
@@ -68,75 +65,6 @@ namespace SkillCheckerServer
             }
 
             return result;
-        }
-
-        private string SanitizeFileName(string name)
-        {
-            char[] invalid = Path.GetInvalidFileNameChars();
-            StringBuilder sb = new StringBuilder(name.Length);
-            for (int i = 0; i < name.Length; i++)
-            {
-                bool isInvalid = false;
-                for (int j = 0; j < invalid.Length; j++)
-                {
-                    if (name[i] == invalid[j])
-                    {
-                        isInvalid = true;
-                        break;
-                    }
-                }
-                sb.Append(isInvalid ? '_' : name[i]);
-            }
-            return sb.ToString();
-        }
-
-        private string SaveResultToFile(TestResult result, string? receipt)
-        {
-            string resultsFolder = Path.Combine(Path.GetDirectoryName(_testsFolder) ?? "", "Results");
-            Directory.CreateDirectory(resultsFolder);
-
-            string safeName = SanitizeFileName(result.StudentName.Replace(" ", "_"));
-            string safeTest = SanitizeFileName(result.TestName);
-            if (safeName.Length > 40) safeName = safeName.Substring(0, 40);
-            if (safeTest.Length > 40) safeTest = safeTest.Substring(0, 40);
-            string fileName = receipt ?? $"result_{safeName}_{safeTest}_{result.Date:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}.json";
-
-            JsonSerializerOptions options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-            };
-
-            string json = JsonSerializer.Serialize(result, options);
-            var temp = Path.Combine(resultsFolder, Guid.NewGuid().ToString("N") + ".tmp");
-            try
-            {
-                File.WriteAllText(temp, json, Encoding.UTF8);
-                File.Move(temp, Path.Combine(resultsFolder, fileName));
-            }
-            finally
-            {
-                File.Delete(temp);
-            }
-            return fileName;
-        }
-
-        private void InitializeDatabase()
-        {
-            string? dbDir = Path.GetDirectoryName(_dbPath);
-            if (dbDir != null) Directory.CreateDirectory(dbDir);
-            DatabaseInitializer.EnsureCreated(_dbPath);
-            ResultImporter.ImportMissing(_dbPath, ResultsFolderPath);
-            Log("База данных: " + _dbPath);
-        }
-
-        private void SaveResultToDb(TestResult result, string sourceFile)
-        {
-            using (AppDbContext db = new AppDbContext(_dbPath))
-            {
-                db.Results.Add(ResultEntity.FromResult(result, sourceFile));
-                db.SaveChanges();
-            }
         }
     }
 }

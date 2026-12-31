@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using SkillChecker.Common.Protocol;
 using SkillChecker.Teacher.ViewModels;
@@ -210,8 +210,17 @@ namespace SkillChecker.Teacher
 
         private void OpenAnswers(object sender, RoutedEventArgs e)
         {
-            if (((Button)sender).DataContext is Participant member && member.File != null)
-                _viewModel.SelectedResult = _viewModel.Results.FirstOrDefault(row => row.FileName == member.File);
+            if (((Button)sender).DataContext is Participant member && member.SubmissionId != null)
+                _viewModel.SelectedResult = _viewModel.Results.FirstOrDefault(row => row.SubmissionId == member.SubmissionId);
+        }
+
+        private void DeleteRun(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel.Report is not RunReport report) return;
+            int count = _viewModel.Results.Count(row => row.RunId == report.Id);
+            if (Confirm($"Удалить запуск «{report.Test}» для группы {report.Group} от {report.Date}?\n\n" +
+                $"Будут удалены ведомость и работы этого запуска ({count}). Тест останется в библиотеке. Действие необратимо."))
+                TryRoom(() => _viewModel.DeleteReport(report.Id, count));
         }
 
         private void ExportRoom(object sender, RoutedEventArgs e) =>

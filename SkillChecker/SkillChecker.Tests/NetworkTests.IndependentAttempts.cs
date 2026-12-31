@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Protocol;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
 
 namespace SkillChecker.Tests
@@ -27,9 +27,8 @@ namespace SkillChecker.Tests
             }
 
             _server.SaveTestSettings(TestName, null, 60, true);
-            File.WriteAllText(Path.Combine(_server.TestsFolderPath, TestName + ".json"),
-                """[{"Text":"Замена","Options":["А","Б"],"CorrectAnswerIndex":0}]""");
-            _server.LoadAllTests();
+            _server.Library.Save(TestName, [new SkillChecker.Common.Models.Question
+                { Text = "Замена", Options = ["А", "Б"], CorrectAnswerIndex = 0 }]);
             await Task.Delay(1100);
             using var restored = Connect();
             await RegisterAsync(restored, student);
@@ -45,7 +44,7 @@ namespace SkillChecker.Tests
             Assert.Equal(100, (await SendAttemptAsync(restored, attempt)).Score);
             Assert.Equal(100, (await SendAttemptAsync(restored, attempt)).Score);
             await Assert.ThrowsAsync<ServerReplyException>(() => IndependentAsync(restored));
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             Assert.Single(db.Results);
         }
 

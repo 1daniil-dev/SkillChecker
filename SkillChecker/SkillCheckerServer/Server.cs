@@ -1,4 +1,5 @@
-﻿using System.Net;
+using SkillChecker.Data;
+using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Threading.Channels;
@@ -20,54 +21,26 @@ namespace SkillCheckerServer
         private readonly SemaphoreSlim _connections = new SemaphoreSlim(128);
         public string CertificateFingerprint { get; private set; } = "";
         public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
-        private Dictionary<string, List<Question>> _tests;
-        private Dictionary<string, TestSettings> _testSettings;
-        private string _testsFolder;
-        private string _settingsFile;
-        private string _dbPath;
+        public SqliteLibrary Library { get; }
+        public WorkStore Works { get; }
+        public RunStore Runs { get; }
+        public string DbPath { get; }
         private readonly object _stateLock = new object();
 
-        public event Action<TestResult, string>? ResultSubmitted;
-
-        public string TestsFolderPath { get => _testsFolder; }
-        public string ResultsFolderPath { get => Path.Combine(Path.GetDirectoryName(_testsFolder) ?? "", "Results"); }
-        public string DbPath { get => _dbPath; }
+        public event Action<TestResult, Guid>? ResultSubmitted;
 
         public Server(int port, string? storageRoot = null, IPAddress? address = null)
         {
             _listener = new TcpListener(address ?? IPAddress.Any, port);
 
-            _tests = new Dictionary<string, List<Question>>();
-            _testSettings = new Dictionary<string, TestSettings>();
-            if (storageRoot != null)
-            {
-                _testsFolder = Path.Combine(storageRoot, "Tests");
-                _settingsFile = Path.Combine(_testsFolder, "test_settings.json");
-                _dbPath = Path.Combine(storageRoot, "Data", "skillchecker.db");
-                return;
-            }
-            _testsFolder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Tests");
-            string solutionDir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", ".."));
-            string sourceTestsFolder = Path.Combine(solutionDir, "SkillCheckerServer", "Tests");
-            if (Directory.Exists(sourceTestsFolder))
-            {
-                _testsFolder = sourceTestsFolder;
-            }
-            _settingsFile = Path.Combine(_testsFolder, "test_settings.json");
-            _dbPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "skillchecker.db");
-            if (Directory.Exists(sourceTestsFolder))
-            {
-                _dbPath = Path.Combine(solutionDir, "SkillCheckerServer", "Data", "skillchecker.db");
-            }
+            string root = storageRoot ?? AppDomain.CurrentDomain.BaseDirectory;
+            DbPath = Path.Combine(root, "Data", StorageBootstrap.FileName);
+            Library = new SqliteLibrary(DbPath);
+            Works = new WorkStore(DbPath);
+            Runs = new RunStore(DbPath);
         }
 
-        public void InitializeStorage()
-        {
-            Directory.CreateDirectory(_testsFolder);
-            LoadAllTests();
-            LoadSettings();
-            InitializeDatabase();
-        }
+        public void InitializeStorage() => StorageBootstrap.Initialize(DbPath);
 
         public void Start()
         {

@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
@@ -21,7 +21,6 @@ namespace SkillChecker.Tests
         public NetworkTests()
         {
             _server = new Server(0, _folder, IPAddress.Loopback);
-            Directory.CreateDirectory(_server.TestsFolderPath);
             var questions = new List<Question>
             {
                 new Question { Text = "Один | вариант", Options = new List<string> { "А", "Б" }, CorrectAnswerIndex = 1 },
@@ -29,8 +28,8 @@ namespace SkillChecker.Tests
                     Options = new List<string> { "А", "Б", "В" }, CorrectAnswerIndices = new List<int> { 0, 2 } },
                 new Question { Text = "Текст", Type = QuestionTypes.Text, AcceptableAnswers = new List<string> { Text } }
             };
-            File.WriteAllText(Path.Combine(_server.TestsFolderPath, TestName + ".json"), JsonSerializer.Serialize(questions));
             _server.InitializeStorage();
+            _server.Library.Save(TestName, questions);
             _server.Start(new X509Certificate2(_certificate));
         }
 
@@ -79,10 +78,10 @@ namespace SkillChecker.Tests
             _server.UpdateRoom((run, now) => run.Start(now));
             _server.UpdateRoom((run, now) => run.Finish(now));
             Assert.True(_server.GetRoom()!.State.StoppedEarly);
-            using var db = new AppDbContext(_server.DbPath);
-            var saved = db.Runs.Single();
+            using var db = new StorageContext(_server.DbPath);
+            var saved = _server.Runs.All().Single();
             Assert.Equal(room.State!.Id, saved.Id);
-            Assert.Equal(student.SessionId, Assert.Single(saved.ReadDetails().Participants).Id);
+            Assert.Equal(student.SessionId, Assert.Single(RunStore.Details(saved).Participants).Id);
             Assert.Empty(db.Results);
         }
 
@@ -150,9 +149,9 @@ namespace SkillChecker.Tests
             var snapshot = report!;
             Assert.Empty(_server.GetRoom()!.Members);
             Assert.Equal(30, snapshot.Members.Count);
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             Assert.Equal(30, db.Results.Count(x => x.RunId == snapshot.State.Id));
-            var roster = db.Runs.Single(r => r.Id == snapshot.State.Id).ReadDetails();
+            var roster = RunStore.Details(_server.Runs.All().Single(r => r.Id == snapshot.State.Id));
             Assert.Equal(30, roster.Participants.Count);
             var ids = db.Results.Select(row => row.ParticipantId).ToList();
             Assert.All(roster.Participants, p => Assert.Contains(p.Id, ids));
@@ -263,8 +262,7 @@ namespace SkillChecker.Tests
                     Assert.Equal(new[] { 0, 2 }, result.Answers[1].CorrectIndices);
                 }
                 Assert.Equal(30, _server.Monitor.Snapshot().Count(row => row.Completed && row.Progress.Answered == 3));
-                Assert.Equal(30, Directory.GetFiles(_server.ResultsFolderPath, "*.json").Length);
-                using var db = new AppDbContext(_server.DbPath);
+                using var db = new StorageContext(_server.DbPath);
                 Assert.Equal(30, db.Results.Count(row => row.StudentName == data.StudentName && row.Score == 100));
             }
             finally
@@ -381,8 +379,7 @@ namespace SkillChecker.Tests
         {
             _server.Stop();
             _certificate.Dispose();
-            using var connection = new SqliteConnection("Data Source=" + _server.DbPath);
-            SqliteConnection.ClearPool(connection);
+            StorageBootstrap.Release(_server.DbPath);
             Directory.Delete(_folder, true);
         }
     }

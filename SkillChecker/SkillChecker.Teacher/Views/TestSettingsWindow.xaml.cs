@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using SkillChecker.Common.Models;
 
 namespace SkillChecker.Teacher.Views
@@ -48,9 +48,7 @@ namespace SkillChecker.Teacher.Views
 
             bool visible = VisibleBox.IsChecked == true;
 
-            _apply(new TestSettings { StartTime = _startTime, TimeMinutes = minutes, Visible = visible });
-            DialogResult = true;
-            Close();
+            Apply(new TestSettings { StartTime = _startTime, TimeMinutes = minutes, Visible = visible });
         }
 
         private void Remove_Click(object sender, RoutedEventArgs e)
@@ -60,9 +58,20 @@ namespace SkillChecker.Teacher.Views
             {
                 return;
             }
-            _apply(null);
-            DialogResult = true;
-            Close();
+            Apply(null);
+        }
+
+        private void Apply(TestSettings? settings)
+        {
+            try
+            {
+                _apply(settings);
+                DialogResult = true;
+            }
+            catch (Exception ex)
+            {
+                ErrorText.Text = "Не удалось сохранить настройки. " + ex.Message;
+            }
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e)

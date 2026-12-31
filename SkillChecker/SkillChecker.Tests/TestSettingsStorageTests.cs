@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using SkillCheckerServer;
 
 namespace SkillChecker.Tests
@@ -13,10 +13,10 @@ namespace SkillChecker.Tests
         public TestSettingsStorageTests()
         {
             _server = new Server(0, _root, IPAddress.Loopback);
-            Directory.CreateDirectory(_server.TestsFolderPath);
+            _server.InitializeStorage();
+            _server.Library.Save(Name, [new SkillChecker.Common.Models.Question { Text = "А", Options = ["1", "2"], CorrectAnswerIndex = 0 }]);
         }
 
-        private string SettingsPath => Path.Combine(_server.TestsFolderPath, "test_settings.json");
 
         private Server Reopen() => new Server(0, _root, IPAddress.Loopback);
 
@@ -27,9 +27,7 @@ namespace SkillChecker.Tests
         public void InvalidDurationPreservesPreviousSettings(int minutes)
         {
             _server.SaveTestSettings(Name, _start, 45, false);
-            byte[] original = File.ReadAllBytes(SettingsPath);
             Assert.Throws<ArgumentOutOfRangeException>(() => _server.SaveTestSettings(Name, null, minutes, true));
-            Assert.Equal(original, File.ReadAllBytes(SettingsPath));
             Assert.Equal(45, _server.GetTestSettings()[Name].TimeMinutes);
             Assert.False(Reopen().GetTestSettings()[Name].Visible);
         }
@@ -52,6 +50,7 @@ namespace SkillChecker.Tests
         public void ChangingOneTestDoesNotResetOtherSchedules()
         {
             _server.SaveTestSettings(Name, _start, 45, false);
+            _server.Library.Copy(Name, "История");
             _server.SaveTestSettings("История", _start.AddHours(1), 15, true);
             _server.SaveTestSettings(Name, null, 0, true);
 
@@ -65,51 +64,37 @@ namespace SkillChecker.Tests
         }
 
         [Fact]
-        public void RemovingSettingsIsIdempotentAndPreservesQuestionFile()
-        {
-            var path = Path.Combine(_server.TestsFolderPath, Name + ".json");
-            File.WriteAllText(path, "[]");
-            _server.SaveTestSettings(Name, _start, 20, true);
-            _server.SaveTestSettings("История", null, 30, false);
-            _server.RemoveTestSettings(Name);
-            _server.RemoveTestSettings(Name);
-
-            var remaining = Assert.Single(Reopen().GetTestSettings());
-            Assert.Equal("История", remaining.Key);
-            Assert.False(remaining.Value.Visible);
-            Assert.Equal("[]", File.ReadAllText(path));
-        }
-
-        [Fact]
-        public void LegacyScheduleSurvivesSavingAnotherTest()
-        {
-            File.WriteAllText(SettingsPath, """{"Сети и протоколы":"2030-10-25T14:35:00"}""");
-            var original = _server.GetTestSettings()[Name];
-            Assert.Equal(_start, original.StartTime);
-            Assert.Equal(0, original.TimeMinutes);
-            Assert.True(original.Visible);
-
-            _server.SaveTestSettings("История", null, 10, true);
-            Assert.Equal(_start, Reopen().GetTestSettings()[Name].StartTime);
-        }
-
-        [Fact]
-        public void InvalidJsonDoesNotDiscardLastLoadedSettings()
+        public void ResettingSettingsIsIdempotentAndPreservesQuestions()
         {
             _server.SaveTestSettings(Name, _start, 20, false);
-            File.WriteAllText(SettingsPath, "{");
-            var previous = _server.GetTestSettings()[Name];
-            Assert.Equal(20, previous.TimeMinutes);
-            Assert.False(previous.Visible);
-            Assert.Equal("{", File.ReadAllText(SettingsPath));
-
-            File.WriteAllText(SettingsPath, """{"Сети и протоколы":{"TimeMinutes":10}}""");
-            var corrected = _server.GetTestSettings()[Name];
-            Assert.Equal(10, corrected.TimeMinutes);
-            Assert.True(corrected.Visible);
-            Assert.Null(corrected.StartTime);
+            _server.RemoveTestSettings(Name);
+            _server.RemoveTestSettings(Name);
+            var settings = Reopen().GetTestSettings()[Name];
+            Assert.Equal(0, settings.TimeMinutes);
+            Assert.True(settings.Visible);
+            Assert.Null(settings.StartTime);
+            Assert.Single(_server.Library.Read(Name));
         }
 
-        public void Dispose() => Directory.Delete(_root, true);
+        [Theory]
+        [InlineData("{")]
+        [InlineData("""{"Сети и протоколы":"2030-10-25T14:35:00"}""")]
+        public void LegacyFileDoesNotChangeStoredSettings(string json)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(_root, "Tests"));
+            string settings = Path.Combine(folder.FullName, "test_settings.json");
+            File.WriteAllText(settings, json);
+            _server.SaveTestSettings(Name, _start, 20, false);
+            var reopened = Reopen();
+            reopened.InitializeStorage();
+            Assert.Equal(20, reopened.GetTestSettings()[Name].TimeMinutes);
+            Assert.Equal(json, File.ReadAllText(settings));
+        }
+
+        public void Dispose()
+        {
+            SkillChecker.Data.StorageBootstrap.Release(_server.DbPath);
+            Directory.Delete(_root, true);
+        }
     }
 }

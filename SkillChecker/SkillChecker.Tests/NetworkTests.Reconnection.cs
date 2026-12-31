@@ -1,4 +1,4 @@
-﻿using SkillChecker.Common.Protocol;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Data;
 
 namespace SkillChecker.Tests
@@ -95,9 +95,8 @@ namespace SkillChecker.Tests
             await RegisterAsync(other, student with { SessionId = Guid.NewGuid() });
             await Assert.ThrowsAsync<ServerReplyException>(() => SessionAsync(other, id));
             Assert.Null((await SessionAsync(other)).Review);
-            using var db = new AppDbContext(_server.DbPath);
+            using var db = new StorageContext(_server.DbPath);
             Assert.Equal(id, Assert.Single(db.Results).RunId);
-            Assert.Single(Directory.GetFiles(_server.ResultsFolderPath, "*.json"));
         }
     }
 }

@@ -5,12 +5,6 @@
     <ProjectReference Include="..\SkillChecker.Data\SkillChecker.Data.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Update="Tests\**\*">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
-
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

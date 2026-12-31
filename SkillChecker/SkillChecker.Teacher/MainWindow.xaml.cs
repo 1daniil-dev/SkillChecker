@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -152,7 +152,7 @@ namespace SkillChecker.Teacher
 
         private void OpenEditor(string? testName)
         {
-            TestEditorWindow window = new TestEditorWindow(_viewModel.TestsFolderPath, testName);
+            TestEditorWindow window = new TestEditorWindow(_viewModel.Library, testName);
             window.Owner = this;
             window.ShowDialog();
             _viewModel.RefreshAfterEditor();
@@ -171,7 +171,7 @@ namespace SkillChecker.Teacher
 
         private void OpenPreview(string testName)
         {
-            TestPreviewWindow window = new TestPreviewWindow(_viewModel.TestsFolderPath, testName);
+            TestPreviewWindow window = new TestPreviewWindow(_viewModel.Library, testName);
             window.Owner = this;
             window.ShowDialog();
         }
