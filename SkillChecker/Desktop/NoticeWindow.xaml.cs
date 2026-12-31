@@ -21,6 +21,14 @@ namespace SkillChecker.Desktop
             return window;
         }
 
+        public static bool RetrySave(string message)
+        {
+            var window = Create(message, "Не удалось сохранить файл", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            window.Accept.Content = "Повторить сохранение";
+            window.Cancel.Content = "Отмена";
+            return window.ShowDialog() == true;
+        }
+
         private static NoticeWindow Create(string message, string title, MessageBoxButton buttons, MessageBoxImage image)
         {
             bool confirm = buttons == MessageBoxButton.YesNo;

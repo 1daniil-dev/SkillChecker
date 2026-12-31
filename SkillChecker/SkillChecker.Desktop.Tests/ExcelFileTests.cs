@@ -54,6 +54,43 @@ namespace SkillChecker.Desktop.Tests
             Assert.Equal(data, File.ReadAllBytes(Target));
         }
 
+        [Fact]
+        public void CancellingPickerSkipsWorkbookCreation()
+        {
+            Assert.False(ExcelExportService.TrySave(() => null,
+                () => throw new InvalidOperationException(), _ => throw new InvalidOperationException()));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void RetryUsesSameWorkbookOrCancelsWithoutCreatingFile(bool retry)
+        {
+            var paths = new Queue<string>([Path.Combine(_folder.FullName, "missing", "a.xlsx"), Target]);
+            int builds = 0;
+            bool saved = ExcelExportService.TrySave(paths.Dequeue, () =>
+            {
+                builds++;
+                return ExcelExportService.BuildExcel([]);
+            }, message =>
+            {
+                Assert.Contains("Папка не найдена", message);
+                return retry;
+            });
+
+            Assert.Equal(retry, saved);
+            Assert.Equal(retry, File.Exists(Target));
+            Assert.Equal(1, builds);
+        }
+
+        [Fact]
+        public void WorkbookFailureIsNotRetriedAsFileAccessError()
+        {
+            Assert.Throws<IOException>(() => ExcelExportService.TrySave(() => Target,
+                () => throw new IOException(), _ => throw new InvalidOperationException()));
+            Assert.False(File.Exists(Target));
+        }
+
         public void Dispose() => _folder.Delete(true);
     }
 }

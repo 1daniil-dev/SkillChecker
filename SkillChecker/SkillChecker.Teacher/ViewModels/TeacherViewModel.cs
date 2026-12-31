@@ -864,17 +864,6 @@ namespace SkillChecker.Teacher.ViewModels
             WorstValue = worst.ToString("0.#") + "%";
         }
 
-        public void ExportResultsToFile(List<TestResult> results)
-        {
-            if (results.Count == 0) return;
-
-            var dialog = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "results.xlsx" };
-            if (dialog.ShowDialog() != true) return;
-
-            byte[] bytes = ExcelExportService.BuildExcel(results);
-            ExcelExportService.Save(dialog.FileName, bytes);
-            SkillChecker.Desktop.NoticeWindow.Present("Сохранено: " + dialog.FileName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
 
         private void ClearResults()
         {

@@ -222,14 +222,11 @@ namespace SkillChecker.Teacher
                 TryRoom(() => _viewModel.DeleteReport(report.Id, count));
         }
 
-        private void ExportRoom(object sender, RoutedEventArgs e) =>
-            TryRoom(() =>
-            {
-                var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "results.xlsx" };
-                if (dialog.ShowDialog(this) != true || _viewModel.Report is not RunReport report) return;
-                ExcelExportService.Save(dialog.FileName, ExcelExportService.BuildRun(report));
-                NoticeWindow.Present("Ведомость сохранена", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
-            });
+        private void ExportRoom(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel.Report is RunReport report)
+                ExcelExportDialog.Save(this, "results.xlsx", () => ExcelExportService.BuildRun(report));
+        }
 
         private void SelectAccess(object sender, RoutedEventArgs e)
         {
