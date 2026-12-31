@@ -16,7 +16,8 @@ namespace SkillCheckerServer
         private int? RunVersionId => (_runQuestions as VersionQuestions)?.VersionId;
         private readonly Dictionary<Guid, RoomMember> _members = new();
         private readonly Dictionary<Guid, Grade> _grades = new();
-        private readonly Dictionary<Guid, (DateTimeOffset Until, SessionReply Reply)> _reviews = new();
+        private sealed record PendingReview(Guid SubmissionId, DateTimeOffset Until, SessionReply Reply);
+        private readonly Dictionary<Guid, PendingReview> _reviews = new();
         private HashSet<string>? _access;
 
         private int _savedCount = -1;
@@ -59,8 +60,6 @@ namespace SkillCheckerServer
                 _run = new TestingSession(options, DateTimeOffset.UtcNow, Monitor.IsOnline);
                 _savedCount = -1;
                 _runQuestions = questions;
-                _members.Clear();
-                _grades.Clear();
                 SettingsChanged?.Invoke();
             }
         }
@@ -97,6 +96,29 @@ namespace SkillCheckerServer
             }
         }
 
+        public void DeleteWork(Guid submissionId)
+        {
+            lock (_stateLock)
+            {
+                if (_members.Values.Any(member => member.SubmissionId == submissionId))
+                    throw new InvalidOperationException("Перед удалением работы закройте текущее тестирование.");
+                Works.Delete(submissionId);
+                foreach (var review in _reviews)
+                    if (review.Value.SubmissionId == submissionId) _reviews.Remove(review.Key);
+            }
+        }
+
+        public void ClearHistory()
+        {
+            lock (_stateLock)
+            {
+                if (_run != null || _access?.Count > 0)
+                    throw new InvalidOperationException("Сначала закройте текущее тестирование или самостоятельный доступ.");
+                Works.Clear();
+                _reviews.Clear();
+            }
+        }
+
         public void DeleteRun(Guid id, int expectedCount)
         {
             lock (_stateLock)
@@ -125,9 +147,15 @@ namespace SkillCheckerServer
                     SaveRoster();
                     foreach (var item in _reviews)
                         if (item.Value.Until <= now) _reviews.Remove(item.Key);
-                    foreach (var item in _grades)
-                        _reviews[item.Key] = (now.AddMinutes(10), new SessionReply(StateFor(_run, item.Key, now), item.Value));
+                    foreach (var member in _members.Values)
+                    {
+                        if (member.SubmissionId is not Guid submissionId) continue;
+                        var reply = new SessionReply(StateFor(_run, member.Id, now), _grades[member.Id]);
+                        _reviews[member.Id] = new PendingReview(submissionId, now.AddMinutes(10), reply);
+                    }
                 }
+                _members.Clear();
+                _grades.Clear();
                 _run = null;
                 _access = new HashSet<string>();
                 SettingsChanged?.Invoke();

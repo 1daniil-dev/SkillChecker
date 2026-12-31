@@ -702,7 +702,7 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            if (!TryChangeStorage(() => Storage.Delete(SelectedResult.SubmissionId))) return;
+            if (!TryChangeStorage(() => _server.DeleteWork(SelectedResult.SubmissionId))) return;
             Results.Remove(SelectedResult);
             SelectedResult = null;
             RefreshStats();
@@ -932,7 +932,7 @@ namespace SkillChecker.Teacher.ViewModels
                 return;
             }
 
-            if (!TryChangeStorage(Storage.Clear)) return;
+            if (!TryChangeStorage(_server.ClearHistory)) return;
             Results.Clear();
             OpenHistory(null);
             RefreshStats();
