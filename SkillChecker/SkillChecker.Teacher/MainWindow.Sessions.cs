@@ -225,7 +225,10 @@ namespace SkillChecker.Teacher
         private void ExportRoom(object sender, RoutedEventArgs e)
         {
             if (_viewModel.Report is RunReport report)
-                ExcelExportDialog.Save(this, "results.xlsx", () => ExcelExportService.BuildRun(report));
+            {
+                string name = ExcelFileName.ForRun(report).Build();
+                ExcelExportDialog.Save(this, name + ".xlsx", () => ExcelExportService.BuildRun(report));
+            }
         }
 
         private void SelectAccess(object sender, RoutedEventArgs e)
