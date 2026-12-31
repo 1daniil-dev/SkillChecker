@@ -6,6 +6,37 @@ namespace SkillChecker.Teacher.Services;
 
 public static class ExcelExportService
 {
+    public static bool TrySave(Func<string?> choosePath, Func<byte[]> build, Func<string, bool> retry)
+    {
+        byte[]? workbook = null;
+        while (choosePath() is string path)
+        {
+            workbook ??= build();
+            try
+            {
+                Save(path, workbook);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                string reason = ex switch
+                {
+                    DirectoryNotFoundException => "Папка не найдена. Выберите другую папку.",
+                    PathTooLongException => "Сократите имя файла или выберите другую папку.",
+                    UnauthorizedAccessException => "Нет доступа к файлу. Закройте его в Excel или выберите другую папку.",
+                    IOException when (ex.HResult & 0xFFFF) is 32 or 33 =>
+                        "Файл занят. Закройте его в другой программе или выберите другое имя.",
+                    _ => "Ошибка записи. Проверьте свободное место и доступ к папке.\n" + ex.Message
+                };
+                if (!retry($"{Path.GetFileName(path)}\n\n{reason}")) return false;
+            }
+        }
+        return false;
+    }
+
+    public static void Save(string path, byte[] workbook) =>
+        ExportFile.Write(path, stream => stream.Write(workbook));
+
     public static byte[] BuildRun(Models.RunReport report)
     {
         using var workbook = new XLWorkbook();
@@ -78,9 +109,8 @@ public static class ExcelExportService
 
         ws.Columns().AdjustToContents();
 
-        MemoryStream ms = new MemoryStream();
+        using var ms = new MemoryStream();
         workbook.SaveAs(ms);
-        ms.Position = 0;
         return ms.ToArray();
     }
 }

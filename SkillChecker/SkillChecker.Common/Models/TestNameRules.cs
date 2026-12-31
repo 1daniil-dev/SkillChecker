@@ -19,12 +19,17 @@
                 name != name.Trim() || Reserved.Contains(name) ||
                 name.Any(c => c < ' ' || "<>\":/\\|?*".Contains(c))) return false;
 
+            return !IsDeviceName(name);
+        }
+
+        public static bool IsDeviceName(string name)
+        {
             // Имена устройств зарезервированы и с дополнительным расширением.
             string stem = name.Split('.', 2)[0].TrimEnd();
-            if (Devices.Contains(stem)) return false;
-            return !(stem.Length == 4 && "123456789¹²³".Contains(stem[3]) &&
+            if (Devices.Contains(stem)) return true;
+            return stem.Length == 4 && "123456789¹²³".Contains(stem[3]) &&
                 (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
-                 stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)));
+                 stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase));
         }
     }
 }

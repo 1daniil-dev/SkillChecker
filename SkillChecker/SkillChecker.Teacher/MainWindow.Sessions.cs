@@ -6,7 +6,6 @@ using SkillChecker.Teacher.Views;
 using SkillChecker.Desktop;
 using SkillChecker.Teacher.Models;
 using SkillChecker.Teacher.Services;
-using System.IO;
 
 namespace SkillChecker.Teacher
 {
@@ -223,14 +222,13 @@ namespace SkillChecker.Teacher
                 TryRoom(() => _viewModel.DeleteReport(report.Id, count));
         }
 
-        private void ExportRoom(object sender, RoutedEventArgs e) =>
-            TryRoom(() =>
-            {
-                var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "results.xlsx" };
-                if (dialog.ShowDialog(this) != true || _viewModel.Report is not RunReport report) return;
-                File.WriteAllBytes(dialog.FileName, ExcelExportService.BuildRun(report));
-                NoticeWindow.Present("Ведомость сохранена", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
-            });
+        private void ExportRoom(object sender, RoutedEventArgs e)
+        {
+            if (_viewModel.Report is not RunReport report) return;
+            var window = new ExportRunWindow(report) { Owner = this };
+            if (window.ShowDialog() == true)
+                ExcelExportDialog.Save(this, window.FileName, () => ExcelExportService.BuildRun(report));
+        }
 
         private void SelectAccess(object sender, RoutedEventArgs e)
         {

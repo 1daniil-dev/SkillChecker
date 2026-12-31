@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
+using SkillChecker.Common.Models;
 using SkillChecker.Teacher.Models;
 
 namespace SkillChecker.Teacher.Views
@@ -9,11 +10,18 @@ namespace SkillChecker.Teacher.Views
     {
         public ObservableCollection<ExportGroupItem> Groups { get; } = new ObservableCollection<ExportGroupItem>();
 
-        public ExportResultsWindow(List<ResultRow> results)
+        private readonly List<TestResult> _rows = [];
+        private bool _changingAll;
+        public string FileName => NameEditor.FileName;
+
+        public ExportResultsWindow(IEnumerable<ResultRow> results)
         {
             InitializeComponent();
+            MaxHeight = SystemParameters.WorkArea.Height;
             GroupsList.ItemsSource = Groups;
             BuildGroups(results);
+            Empty.Visibility = Groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            NameEditor.ValidityChanged += UpdateButton;
             for (int i = 0; i < Groups.Count; i++)
             {
                 Groups[i].PropertyChanged += Item_PropertyChanged;
@@ -21,106 +29,69 @@ namespace SkillChecker.Teacher.Views
             UpdateCount();
         }
 
-        public List<string> SelectedGroups
+        public List<string> SelectedGroups => Groups.Where(g => g.IsSelected).Select(g => g.Group).ToList();
+
+        public List<TestResult> SelectedResults()
         {
-            get
-            {
-                List<string> groups = new List<string>();
-                for (int i = 0; i < Groups.Count; i++)
-                {
-                    if (Groups[i].IsSelected)
-                    {
-                        groups.Add(Groups[i].Group);
-                    }
-                }
-                return groups;
-            }
+            var selected = SelectedGroups.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return _rows.Where(row => selected.Contains(row.Group)).ToList();
         }
 
-        private void BuildGroups(List<ResultRow> results)
+        private void BuildGroups(IEnumerable<ResultRow> results)
         {
-            for (int i = 0; i < results.Count; i++)
+            // Состав и порядок выгрузки фиксируются при открытии окна, даже если продолжается сдача.
+            var groups = new Dictionary<string, ExportGroupItem>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in results)
             {
-                string group = results[i].Group;
-                ExportGroupItem? item = null;
-                for (int j = 0; j < Groups.Count; j++)
+                string key = row.Group.Trim();
+                if (!groups.TryGetValue(key, out var item))
                 {
-                    if (Groups[j].Group == group)
-                    {
-                        item = Groups[j];
-                        break;
-                    }
-                }
-                if (item == null)
-                {
-                    item = new ExportGroupItem();
-                    item.Group = group;
+                    item = new ExportGroupItem { Group = key };
+                    groups.Add(key, item);
                     Groups.Add(item);
                 }
                 item.Count++;
-            }
-
-            for (int i = 0; i < Groups.Count; i++)
-            {
-                string label = Groups[i].Group.Length > 0 ? Groups[i].Group : "(без группы)";
-                Groups[i].DisplayText = label + " (" + Groups[i].Count + ")";
+                _rows.Add(new TestResult
+                {
+                    StudentName = row.StudentName, Group = item.Group, TestName = row.TestName,
+                    Date = row.Date, Score = row.Score, CorrectAnswers = row.CorrectAnswers,
+                    TotalQuestions = row.TotalQuestions
+                });
             }
         }
 
         private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == "IsSelected")
-            {
-                UpdateCount();
-            }
+            if (!_changingAll && e.PropertyName == nameof(ExportGroupItem.IsSelected)) UpdateCount();
         }
 
         private void UpdateCount()
         {
-            int selectedGroups = 0;
-            int selectedResults = 0;
-            for (int i = 0; i < Groups.Count; i++)
-            {
-                if (Groups[i].IsSelected)
-                {
-                    selectedGroups++;
-                    selectedResults += Groups[i].Count;
-                }
-            }
-            ExportButton.IsEnabled = selectedGroups > 0;
-            CountText.Text = "Выбрано групп: " + selectedGroups + " · результатов: " + selectedResults;
+            var rows = SelectedResults();
+            int count = Groups.Count(group => group.IsSelected);
+            NameEditor.IsEnabled = count > 0;
+            NameEditor.SetParts(ExcelFileName.ForSelection(rows));
+            CountText.Text = ExportGroupItem.FormatCount(count, "группа", "группы", "групп") + " · " +
+                ExportGroupItem.FormatCount(rows.Count, "работа", "работы", "работ");
+            UpdateButton();
         }
 
-        private void SelectAll_Click(object sender, RoutedEventArgs e)
-        {
-            for (int i = 0; i < Groups.Count; i++)
-            {
-                Groups[i].IsSelected = true;
-            }
-        }
+        private void UpdateButton() => ExportButton.IsEnabled = NameEditor.IsEnabled && NameEditor.IsValid;
 
-        private void DeselectAll_Click(object sender, RoutedEventArgs e)
+        private void SelectAll_Click(object sender, RoutedEventArgs e) => SelectAll(true);
+        private void DeselectAll_Click(object sender, RoutedEventArgs e) => SelectAll(false);
+
+        private void SelectAll(bool selected)
         {
-            for (int i = 0; i < Groups.Count; i++)
-            {
-                Groups[i].IsSelected = false;
-            }
+            _changingAll = true;
+            foreach (var group in Groups) group.IsSelected = selected;
+            _changingAll = false;
+            UpdateCount();
         }
 
         private void Export_Click(object sender, RoutedEventArgs e)
         {
-            if (SelectedGroups.Count == 0)
-            {
-                return;
-            }
-            DialogResult = true;
-            Close();
-        }
-
-        private void Cancel_Click(object sender, RoutedEventArgs e)
-        {
-            DialogResult = false;
-            Close();
+            if (ExportButton.IsEnabled) DialogResult = true;
         }
     }
 }

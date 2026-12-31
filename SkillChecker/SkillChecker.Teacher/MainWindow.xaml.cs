@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using SkillChecker.Teacher.Models;
+using SkillChecker.Teacher.Services;
 using SkillChecker.Teacher.ViewModels;
 using SkillChecker.Teacher.Views;
 
@@ -178,12 +179,12 @@ namespace SkillChecker.Teacher
 
         private void OpenExport()
         {
-            List<ResultRow> rows = new List<ResultRow>(_viewModel.Results);
-            ExportResultsWindow window = new ExportResultsWindow(rows);
+            ExportResultsWindow window = new ExportResultsWindow(_viewModel.Results);
             window.Owner = this;
             if (window.ShowDialog() == true)
             {
-                _viewModel.ExportResultsToFile(window.SelectedGroups);
+                var results = window.SelectedResults();
+                ExcelExportDialog.Save(this, window.FileName, () => ExcelExportService.BuildExcel(results));
             }
         }
 

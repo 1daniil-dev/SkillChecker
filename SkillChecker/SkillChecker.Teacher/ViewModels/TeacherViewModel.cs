@@ -864,59 +864,6 @@ namespace SkillChecker.Teacher.ViewModels
             WorstValue = worst.ToString("0.#") + "%";
         }
 
-        public void ExportResultsToFile(List<string> groups)
-        {
-            if (groups == null || groups.Count == 0)
-            {
-                return;
-            }
-
-            SaveFileDialog dialog = new SaveFileDialog();
-            dialog.Filter = "Excel (*.xlsx)|*.xlsx";
-            dialog.FileName = "results.xlsx";
-            if (dialog.ShowDialog() != true)
-            {
-                return;
-            }
-
-            List<TestResult> list = new List<TestResult>();
-            foreach (var entity in Storage.List())
-            {
-                bool include = false;
-                for (int g = 0; g < groups.Count; g++)
-                {
-                    if (entity.Group == groups[g])
-                    {
-                        include = true;
-                        break;
-                    }
-                }
-                if (!include)
-                {
-                    continue;
-                }
-
-                TestResult result = new TestResult();
-                result.StudentName = entity.StudentName;
-                result.Group = entity.Group;
-                result.TestName = entity.TestName;
-                result.Date = DateTime.SpecifyKind(entity.Date, DateTimeKind.Utc).ToLocalTime();
-                result.Score = entity.Score;
-                result.CorrectAnswers = entity.CorrectAnswers;
-                result.TotalQuestions = entity.TotalQuestions;
-                list.Add(result);
-            }
-
-            if (list.Count == 0)
-            {
-                SkillChecker.Desktop.NoticeWindow.Present("Нет результатов для экспорта", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            byte[] bytes = ExcelExportService.BuildExcel(list);
-            File.WriteAllBytes(dialog.FileName, bytes);
-            SkillChecker.Desktop.NoticeWindow.Present("Сохранено: " + dialog.FileName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
 
         private void ClearResults()
         {
