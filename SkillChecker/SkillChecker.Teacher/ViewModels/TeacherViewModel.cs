@@ -864,45 +864,14 @@ namespace SkillChecker.Teacher.ViewModels
             WorstValue = worst.ToString("0.#") + "%";
         }
 
-        public void ExportResultsToFile(List<string> groups)
+        public void ExportResultsToFile(List<TestResult> results)
         {
-            if (groups == null || groups.Count == 0)
-            {
-                return;
-            }
+            if (results.Count == 0) return;
 
-            SaveFileDialog dialog = new SaveFileDialog();
-            dialog.Filter = "Excel (*.xlsx)|*.xlsx";
-            dialog.FileName = "results.xlsx";
-            if (dialog.ShowDialog() != true)
-            {
-                return;
-            }
+            var dialog = new SaveFileDialog { Filter = "Excel (*.xlsx)|*.xlsx", FileName = "results.xlsx" };
+            if (dialog.ShowDialog() != true) return;
 
-            List<TestResult> list = new List<TestResult>();
-            var names = groups.ToDictionary(name => name, StringComparer.OrdinalIgnoreCase);
-            foreach (var entity in Storage.List())
-            {
-                if (!names.TryGetValue(entity.Group.Trim(), out var group)) continue;
-
-                TestResult result = new TestResult();
-                result.StudentName = entity.StudentName;
-                result.Group = group;
-                result.TestName = entity.TestName;
-                result.Date = DateTime.SpecifyKind(entity.Date, DateTimeKind.Utc).ToLocalTime();
-                result.Score = entity.Score;
-                result.CorrectAnswers = entity.CorrectAnswers;
-                result.TotalQuestions = entity.TotalQuestions;
-                list.Add(result);
-            }
-
-            if (list.Count == 0)
-            {
-                SkillChecker.Desktop.NoticeWindow.Present("Нет результатов для экспорта", "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            byte[] bytes = ExcelExportService.BuildExcel(list);
+            byte[] bytes = ExcelExportService.BuildExcel(results);
             File.WriteAllBytes(dialog.FileName, bytes);
             SkillChecker.Desktop.NoticeWindow.Present("Сохранено: " + dialog.FileName, "SkillChecker", MessageBoxButton.OK, MessageBoxImage.Information);
         }

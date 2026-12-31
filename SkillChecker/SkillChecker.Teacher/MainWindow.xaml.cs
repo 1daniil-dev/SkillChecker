@@ -178,12 +178,11 @@ namespace SkillChecker.Teacher
 
         private void OpenExport()
         {
-            List<ResultRow> rows = new List<ResultRow>(_viewModel.Results);
-            ExportResultsWindow window = new ExportResultsWindow(rows);
+            ExportResultsWindow window = new ExportResultsWindow(_viewModel.Results);
             window.Owner = this;
             if (window.ShowDialog() == true)
             {
-                _viewModel.ExportResultsToFile(window.SelectedGroups);
+                _viewModel.ExportResultsToFile(window.SelectedResults());
             }
         }
 

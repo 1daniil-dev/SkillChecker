@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
+using SkillChecker.Common.Models;
 using SkillChecker.Teacher.Models;
 
 namespace SkillChecker.Teacher.Views
@@ -9,7 +10,9 @@ namespace SkillChecker.Teacher.Views
     {
         public ObservableCollection<ExportGroupItem> Groups { get; } = new ObservableCollection<ExportGroupItem>();
 
-        public ExportResultsWindow(List<ResultRow> results)
+        private readonly List<TestResult> _rows = [];
+
+        public ExportResultsWindow(IEnumerable<ResultRow> results)
         {
             InitializeComponent();
             GroupsList.ItemsSource = Groups;
@@ -21,32 +24,39 @@ namespace SkillChecker.Teacher.Views
             UpdateCount();
         }
 
-        public List<string> SelectedGroups
+        public List<string> SelectedGroups => Groups.Where(g => g.IsSelected).Select(g => g.Group).ToList();
+
+        public List<TestResult> SelectedResults()
         {
-            get
-            {
-                List<string> groups = new List<string>();
-                for (int i = 0; i < Groups.Count; i++)
-                {
-                    if (Groups[i].IsSelected)
-                    {
-                        groups.Add(Groups[i].Group);
-                    }
-                }
-                return groups;
-            }
+            var selected = SelectedGroups.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return _rows.Where(row => selected.Contains(row.Group)).ToList();
         }
 
-        private void BuildGroups(List<ResultRow> results)
+        private void BuildGroups(IEnumerable<ResultRow> results)
         {
-            foreach (var group in results.GroupBy(row => row.Group.Trim(), StringComparer.OrdinalIgnoreCase))
+            // Состав и порядок выгрузки фиксируются при открытии окна, даже если продолжается сдача.
+            var groups = new Dictionary<string, ExportGroupItem>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in results)
             {
-                string label = group.Key.Length == 0 ? "(без группы)" : group.Key;
-                int count = group.Count();
-                Groups.Add(new ExportGroupItem
+                string key = row.Group.Trim();
+                if (!groups.TryGetValue(key, out var item))
                 {
-                    Group = group.Key, Count = count, DisplayText = $"{label} ({count})"
+                    item = new ExportGroupItem { Group = key };
+                    groups.Add(key, item);
+                    Groups.Add(item);
+                }
+                item.Count++;
+                _rows.Add(new TestResult
+                {
+                    StudentName = row.StudentName, Group = item.Group, TestName = row.TestName,
+                    Date = row.Date, Score = row.Score, CorrectAnswers = row.CorrectAnswers,
+                    TotalQuestions = row.TotalQuestions
                 });
+            }
+            foreach (var item in Groups)
+            {
+                string label = item.Group.Length == 0 ? "(без группы)" : item.Group;
+                item.DisplayText = $"{label} ({item.Count})";
             }
         }
 
