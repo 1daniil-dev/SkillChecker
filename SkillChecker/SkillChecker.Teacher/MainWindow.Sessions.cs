@@ -224,11 +224,10 @@ namespace SkillChecker.Teacher
 
         private void ExportRoom(object sender, RoutedEventArgs e)
         {
-            if (_viewModel.Report is RunReport report)
-            {
-                string name = ExcelFileName.ForRun(report).Build();
-                ExcelExportDialog.Save(this, name + ".xlsx", () => ExcelExportService.BuildRun(report));
-            }
+            if (_viewModel.Report is not RunReport report) return;
+            var window = new ExportRunWindow(report) { Owner = this };
+            if (window.ShowDialog() == true)
+                ExcelExportDialog.Save(this, window.FileName, () => ExcelExportService.BuildRun(report));
         }
 
         private void SelectAccess(object sender, RoutedEventArgs e)
