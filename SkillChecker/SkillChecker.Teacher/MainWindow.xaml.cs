@@ -184,8 +184,7 @@ namespace SkillChecker.Teacher
             if (window.ShowDialog() == true)
             {
                 var results = window.SelectedResults();
-                string name = ExcelFileName.ForSelection(results).Build();
-                ExcelExportDialog.Save(this, name + ".xlsx", () => ExcelExportService.BuildExcel(results));
+                ExcelExportDialog.Save(this, window.FileName, () => ExcelExportService.BuildExcel(results));
             }
         }
 

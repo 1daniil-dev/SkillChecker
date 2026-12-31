@@ -11,12 +11,17 @@ namespace SkillChecker.Teacher.Views
         public ObservableCollection<ExportGroupItem> Groups { get; } = new ObservableCollection<ExportGroupItem>();
 
         private readonly List<TestResult> _rows = [];
+        private bool _changingAll;
+        public string FileName => NameEditor.FileName;
 
         public ExportResultsWindow(IEnumerable<ResultRow> results)
         {
             InitializeComponent();
+            MaxHeight = SystemParameters.WorkArea.Height;
             GroupsList.ItemsSource = Groups;
             BuildGroups(results);
+            Empty.Visibility = Groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            NameEditor.ValidityChanged += UpdateButton;
             for (int i = 0; i < Groups.Count; i++)
             {
                 Groups[i].PropertyChanged += Item_PropertyChanged;
@@ -53,67 +58,40 @@ namespace SkillChecker.Teacher.Views
                     TotalQuestions = row.TotalQuestions
                 });
             }
-            foreach (var item in Groups)
-            {
-                string label = item.Group.Length == 0 ? "(без группы)" : item.Group;
-                item.DisplayText = $"{label} ({item.Count})";
-            }
         }
 
         private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == "IsSelected")
-            {
-                UpdateCount();
-            }
+            if (!_changingAll && e.PropertyName == nameof(ExportGroupItem.IsSelected)) UpdateCount();
         }
 
         private void UpdateCount()
         {
-            int selectedGroups = 0;
-            int selectedResults = 0;
-            for (int i = 0; i < Groups.Count; i++)
-            {
-                if (Groups[i].IsSelected)
-                {
-                    selectedGroups++;
-                    selectedResults += Groups[i].Count;
-                }
-            }
-            ExportButton.IsEnabled = selectedGroups > 0;
-            CountText.Text = "Выбрано групп: " + selectedGroups + " · результатов: " + selectedResults;
+            var rows = SelectedResults();
+            int count = Groups.Count(group => group.IsSelected);
+            NameEditor.IsEnabled = count > 0;
+            NameEditor.SetParts(ExcelFileName.ForSelection(rows));
+            CountText.Text = ExportGroupItem.FormatCount(count, "группа", "группы", "групп") + " · " +
+                ExportGroupItem.FormatCount(rows.Count, "работа", "работы", "работ");
+            UpdateButton();
         }
 
-        private void SelectAll_Click(object sender, RoutedEventArgs e)
-        {
-            for (int i = 0; i < Groups.Count; i++)
-            {
-                Groups[i].IsSelected = true;
-            }
-        }
+        private void UpdateButton() => ExportButton.IsEnabled = NameEditor.IsEnabled && NameEditor.IsValid;
 
-        private void DeselectAll_Click(object sender, RoutedEventArgs e)
+        private void SelectAll_Click(object sender, RoutedEventArgs e) => SelectAll(true);
+        private void DeselectAll_Click(object sender, RoutedEventArgs e) => SelectAll(false);
+
+        private void SelectAll(bool selected)
         {
-            for (int i = 0; i < Groups.Count; i++)
-            {
-                Groups[i].IsSelected = false;
-            }
+            _changingAll = true;
+            foreach (var group in Groups) group.IsSelected = selected;
+            _changingAll = false;
+            UpdateCount();
         }
 
         private void Export_Click(object sender, RoutedEventArgs e)
         {
-            if (SelectedGroups.Count == 0)
-            {
-                return;
-            }
-            DialogResult = true;
-            Close();
-        }
-
-        private void Cancel_Click(object sender, RoutedEventArgs e)
-        {
-            DialogResult = false;
-            Close();
+            if (ExportButton.IsEnabled) DialogResult = true;
         }
     }
 }
