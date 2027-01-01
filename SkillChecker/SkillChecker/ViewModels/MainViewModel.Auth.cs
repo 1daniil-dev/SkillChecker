@@ -298,6 +298,7 @@ namespace SkillChecker.ViewModels
                 catch (Exception) { }
                 finally { Busy = false; }
             }
+            _reviewReceipt = null;
             _awaitReview = false;
             _session = Guid.Empty;
             _run = null;

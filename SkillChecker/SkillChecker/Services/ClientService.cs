@@ -102,6 +102,12 @@ namespace SkillChecker.Services
             return result;
         }
 
+        public Task<SubmissionReceipt> SubmitForReceiptAsync(SubmissionAttempt attempt) =>
+            Client.RequestAsync<SubmissionReceipt>(Cmd.SubmitOnce, attempt, Cmd.Result);
+
+        public Task<Grade> ReviewAsync(Guid submissionId) =>
+            Client.RequestAsync<Grade>(Cmd.GetReview, submissionId, Cmd.Review);
+
         public Task<Grade> SubmitAnswersAsync(SubmissionAttempt attempt)
         {
             return SupportsSubmissionRecovery

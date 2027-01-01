@@ -51,6 +51,16 @@ namespace SkillChecker.ViewModels
 
             try
             {
+                if (SeparateReview)
+                {
+                    var receipt = await _clientService.SubmitForReceiptAsync(attempt);
+                    if (_pendingSubmission != attempt) return;
+                    receipt.Validate(attempt.Id, _questions.Count);
+                    _attemptId = null;
+                    ClearSubmission();
+                    await ConfirmGradeAsync(receipt);
+                    return;
+                }
                 var grade = await _clientService.SubmitAnswersAsync(attempt);
                 if (_pendingSubmission != attempt) return;
                 DisplayGrade(grade, _timedOut);

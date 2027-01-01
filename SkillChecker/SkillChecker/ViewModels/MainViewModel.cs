@@ -90,7 +90,8 @@ namespace SkillChecker.ViewModels
             _progressTimer.Tick += (_, _) =>
             {
                 UpdateProgress();
-                if (_run != null || AppState == AppState.Auth) SyncRoom();
+                if (_reviewReceipt != null && !_awaitReview) RetryReview();
+                else if (_run != null || AppState == AppState.Auth) SyncRoom();
             };
             var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             _clientService.StatusChanged += message => dispatcher.InvokeAsync(() =>
