@@ -35,11 +35,14 @@ namespace SkillChecker.Common.Protocol
             return Encoding.UTF8.GetString(body);
         }
 
-        public static async Task WriteFrameAsync(Stream stream, string payload, CancellationToken cancellationToken = default)
+        public static Task WriteFrameAsync(Stream stream, string payload, CancellationToken cancellationToken = default)
+            => WriteBytesAsync(stream, Encoding.UTF8.GetBytes(payload ?? ""), cancellationToken);
+
+        internal static async Task WriteBytesAsync(Stream stream, byte[] body, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(stream);
             cancellationToken.ThrowIfCancellationRequested();
-            var (header, body) = EncodeFrame(payload);
+            var header = EncodeLength(body);
             await stream.WriteAsync(header, cancellationToken).ConfigureAwait(false);
             if (body.Length > 0)
             {
@@ -51,22 +54,27 @@ namespace SkillChecker.Common.Protocol
         public static async Task<string> ReadFrameAsync(Stream stream, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(stream);
+            return Encoding.UTF8.GetString(await ReadBytesAsync(stream, cancellationToken).ConfigureAwait(false));
+        }
+
+        internal static async Task<byte[]> ReadBytesAsync(Stream stream, CancellationToken cancellationToken)
+        {
             byte[] header = new byte[HeaderSize];
             await stream.ReadExactlyAsync(header, cancellationToken).ConfigureAwait(false);
-            int length = ReadLength(header);
-            if (length == 0)
-            {
-                return "";
-            }
-            byte[] body = new byte[length];
+            byte[] body = new byte[ReadLength(header)];
             await stream.ReadExactlyAsync(body, cancellationToken).ConfigureAwait(false);
-            return Encoding.UTF8.GetString(body);
+            return body;
         }
 
         private static (byte[] Header, byte[] Body) EncodeFrame(string payload)
         {
             string safe = payload == null ? "" : payload;
             byte[] body = Encoding.UTF8.GetBytes(safe);
+            return (EncodeLength(body), body);
+        }
+
+        private static byte[] EncodeLength(byte[] body)
+        {
             if (body.Length > MaxFrameSize)
             {
                 throw new ProtocolException(
@@ -74,7 +82,7 @@ namespace SkillChecker.Common.Protocol
             }
             byte[] header = new byte[HeaderSize];
             BinaryPrimitives.WriteInt32BigEndian(header, body.Length);
-            return (header, body);
+            return header;
         }
 
         private static int ReadLength(byte[] header)

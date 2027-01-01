@@ -1,4 +1,6 @@
-﻿using System.Text.Json;
+﻿using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Unicode;
 using System.Text.Json.Serialization;
 using SkillChecker.Common.Models;
 
@@ -16,7 +18,10 @@ namespace SkillChecker.Common.Protocol
         public const string Resumed = "RESUMED";
         public const string SettingsChanged = "SETTINGS_CHANGED";
         public const string Ping = "PING";
-        private static readonly JsonSerializerOptions Options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+        {
+            Encoder = JavaScriptEncoder.Create(UnicodeRanges.BasicLatin, UnicodeRanges.Cyrillic)
+        };
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public SessionTicket? Ticket { get; init; }
@@ -57,19 +62,26 @@ namespace SkillChecker.Common.Protocol
             return Body<T>();
         }
 
-        public Task SendAsync(Stream stream, CancellationToken token)
-        {
-            return ProtocolFramer.WriteFrameAsync(stream, JsonSerializer.Serialize(this, Options), token);
-        }
+        public byte[] ToUtf8() => JsonSerializer.SerializeToUtf8Bytes(this, Options);
 
-        public static async Task<ProtocolMessage> ReadAsync(Stream stream, CancellationToken token)
+        public static ProtocolMessage FromUtf8(ReadOnlySpan<byte> json)
         {
-            string json = await ProtocolFramer.ReadFrameAsync(stream, token).ConfigureAwait(false);
-            ProtocolMessage? message = JsonSerializer.Deserialize<ProtocolMessage>(json, Options);
+            var message = JsonSerializer.Deserialize<ProtocolMessage>(json, Options);
             if (message == null || message.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(message.Type) ||
                 message.Payload.ValueKind == JsonValueKind.Undefined)
                 throw new ProtocolException("Неверный формат сообщения.");
             return message;
+        }
+
+        public Task SendAsync(Stream stream, CancellationToken token)
+        {
+            return ProtocolFramer.WriteBytesAsync(stream, ToUtf8(), token);
+        }
+
+        public static async Task<ProtocolMessage> ReadAsync(Stream stream, CancellationToken token)
+        {
+            var json = await ProtocolFramer.ReadBytesAsync(stream, token).ConfigureAwait(false);
+            return FromUtf8(json);
         }
     }
 
