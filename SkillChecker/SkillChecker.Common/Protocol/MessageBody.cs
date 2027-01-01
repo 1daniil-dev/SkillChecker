@@ -9,7 +9,7 @@ namespace SkillChecker.Common.Protocol
 
         // Секреты входа и короткие служебные сообщения не сжимаем.
         public static bool CanCompress(string type) =>
-            type is Commands.TestData or Commands.TestsList or Commands.SubmitOnce or "REVIEW";
+            type is Commands.TestData or Commands.TestsList or Commands.SubmitOnce or Commands.Review;
 
         public static MessageBody Prepare(ProtocolMessage message, byte[] raw)
         {

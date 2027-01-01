@@ -17,6 +17,7 @@ namespace SkillCheckerServer
             TestResult result;
             Guid key = submissionId ?? Guid.NewGuid();
             Grade grade;
+            SubmissionReceipt? receipt = null;
             bool notify;
             lock (_stateLock)
             {
@@ -70,7 +71,14 @@ namespace SkillCheckerServer
                     if (!data.RunId.HasValue) _independent.Remove(session);
                 }
 
-                if (result.RunId.HasValue && _run?.Id == result.RunId && !_run.CanReview)
+                bool deferred = result.RunId.HasValue && _run?.Id == result.RunId && !_run.CanReview;
+                if (SeparateReview)
+                {
+                    _grants[key] = new ReviewGrant(session, result.RunId, DateTimeOffset.UtcNow.AddMinutes(10));
+                    receipt = new SubmissionReceipt(key, result.Score, result.CorrectAnswers, result.TotalQuestions,
+                        deferred ? ReviewStatus.Pending : ReviewStatus.Available);
+                }
+                else if (deferred)
                     grade = grade with { Answers = new List<GradedAnswer>() };
             }
 
@@ -81,7 +89,7 @@ namespace SkillCheckerServer
                 Monitor.Complete(connection, session, data.TestName, answered, result.TotalQuestions);
             }
             if (notify) ResultSubmitted?.Invoke(result, key);
-            return request.Reply(Commands.Result, grade);
+            return request.Reply(Commands.Result, (object?)receipt ?? grade);
         }
 
         private static Grade GradeFor(TestResult result)

@@ -103,6 +103,7 @@ namespace SkillCheckerServer
                 if (_members.Values.Any(member => member.SubmissionId == submissionId))
                     throw new InvalidOperationException("Перед удалением работы закройте текущее тестирование.");
                 Works.Delete(submissionId);
+                _grants.Remove(submissionId);
                 foreach (var review in _reviews)
                     if (review.Value.SubmissionId == submissionId) _reviews.Remove(review.Key);
             }
@@ -115,6 +116,7 @@ namespace SkillCheckerServer
                 if (_run != null || _access?.Count > 0)
                     throw new InvalidOperationException("Сначала закройте текущее тестирование или самостоятельный доступ.");
                 Works.Clear();
+                _grants.Clear();
                 _reviews.Clear();
             }
         }
@@ -129,6 +131,8 @@ namespace SkillCheckerServer
                     throw new InvalidOperationException("Число работ изменилось. Обновите результаты и повторите удаление.");
                 if (_run != null) CloseRoom();
                 Works.DeleteRun(id);
+                foreach (var grant in _grants)
+                    if (grant.Value.Run == id) _grants.Remove(grant.Key);
                 foreach (var review in _reviews.Where(pair => pair.Value.Reply.State?.Id == id).ToList())
                     _reviews.Remove(review.Key);
             }
@@ -150,7 +154,9 @@ namespace SkillCheckerServer
                     foreach (var member in _members.Values)
                     {
                         if (member.SubmissionId is not Guid submissionId) continue;
-                        var reply = new SessionReply(StateFor(_run, member.Id, now), _grades[member.Id]);
+                        if (_grants.TryGetValue(submissionId, out var grant))
+                            _grants[submissionId] = grant with { Until = now.AddMinutes(10) };
+                        var reply = new SessionReply(StateFor(_run, member.Id, now), SeparateReview ? null : _grades[member.Id]);
                         _reviews[member.Id] = new PendingReview(submissionId, now.AddMinutes(10), reply);
                     }
                 }
@@ -207,7 +213,7 @@ namespace SkillCheckerServer
                 return request.Reply(RunState.Leave, true);
             }
             _grades.TryGetValue(id, out var grade);
-            return request.Reply(RunState.Command, new SessionReply(StateFor(_run, id, now), _run.CanReview ? grade : null));
+            return request.Reply(RunState.Command, new SessionReply(StateFor(_run, id, now), !SeparateReview && _run.CanReview ? grade : null));
         }
 
         private ProtocolMessage SessionQuestions(ProtocolMessage request, long connection, Guid id)

@@ -9,6 +9,8 @@
         public const string TestData = "TEST_DATA";
         public const string SubmitAnswers = "SUBMIT";
         public const string SubmitOnce = "SUBMIT_ONCE";
+        public const string GetReview = "GET_REVIEW";
+        public const string Review = "REVIEW";
         public const string Result = "RESULT";
         public const string CheckStart = "CHECK_START";
         public const string StartOk = "START_OK";

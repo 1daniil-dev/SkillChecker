@@ -14,7 +14,7 @@ namespace SkillChecker.Common.Protocol
         public static int Limit(string command) => command switch
         {
             Commands.TestData or Commands.TestsList or Commands.SubmitOnce or Commands.Result
-                or RunState.Command or "REVIEW" => MaxMessageBytes,
+                or RunState.Command or Commands.Review => MaxMessageBytes,
             _ => ControlBytes
         };
 

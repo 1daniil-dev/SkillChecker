@@ -22,6 +22,7 @@ namespace SkillCheckerServer
         {
             lock (_stateLock)
             {
+                ExpireGrants(now);
                 foreach (var entry in _independent)
                     if (entry.Value.IsExpired(now) || !Monitor.IsRetained(entry.Key, timestamp))
                         _independent.Remove(entry.Key);
@@ -32,6 +33,9 @@ namespace SkillCheckerServer
         {
             if (request.Type == ProtocolMessage.Hello || request.Type == ProtocolMessage.Ping)
                 return request.Reply(request.Type, true);
+
+            if (SeparateReview && request.Type == Commands.GetReview)
+                return Review(request, connection, session);
 
             if (request.Type == Commands.SubmitOnce)
             {
