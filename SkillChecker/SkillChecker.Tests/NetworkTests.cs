@@ -56,14 +56,15 @@ namespace SkillChecker.Tests
             await client.RequestAsync<bool>(ProtocolMessage.Ping, student, ProtocolMessage.Ping);
             var catalog = await client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList);
             Assert.Single(catalog);
-            await client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
+            var content = await IndependentAsync(client);
             _server.OpenAccess(Array.Empty<string>());
-            await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData));
+            Assert.Equal(content.AttemptId, (await IndependentAsync(client)).AttemptId);
             var data = new Submission(student.StudentName, student.Group, TestName,
                 new List<List<int>> { new() { 1 }, new() { 0, 2 }, new() }, new List<string> { "", "", Text });
-            var grade = await client.RequestAsync<Grade>(Commands.SubmitAnswers, data, Commands.Result);
+            data = data with { AttemptId = content.AttemptId };
+            var grade = await SubmitAsync(client, data);
             Assert.Equal(100, grade.Score);
-            await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<Grade>(Commands.SubmitAnswers, data, Commands.Result));
+            await Assert.ThrowsAsync<ServerReplyException>(() => SubmitAsync(client, data));
         }
 
         [Fact]
@@ -129,7 +130,8 @@ namespace SkillChecker.Tests
                 Assert.Equal(3, content.Questions.Count);
                 var data = new Submission(student.StudentName, student.Group, TestName,
                     new List<List<int>> { new() { 1 }, new() { 0, 2 }, new() }, new List<string> { "", "", Text }, room.Id);
-                var result = await client.RequestAsync<Grade>(Commands.SubmitAnswers, data, Commands.Result);
+                var attempt = new SubmissionAttempt(Guid.NewGuid(), data);
+                var result = await SendAttemptAsync(client, attempt);
                 Assert.Empty(result.Answers);
                 Assert.Equal(100, result.Score);
                 if (Interlocked.Increment(ref finished) == 30)
@@ -141,8 +143,9 @@ namespace SkillChecker.Tests
                     review.SetResult();
                 }
                 await review.Task.WaitAsync(TimeSpan.FromSeconds(30));
-                Assert.Equal(3, (await State()).Review!.Answers.Count);
-                await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<Grade>(Commands.SubmitAnswers, data, Commands.Result));
+                Assert.True((await State()).State!.CanReview);
+                Assert.Equal(3, (await ReviewAsync(client, attempt.Id)).Answers.Count);
+                await Assert.ThrowsAsync<ServerReplyException>(() => SubmitAsync(client, data));
             }
 
             await Task.WhenAll(Enumerable.Range(1, 30).Select(TakeTest));
@@ -218,7 +221,7 @@ namespace SkillChecker.Tests
             await restored.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList);
             Assert.True(Assert.Single(_server.Monitor.Snapshot()).Connected);
             var work = new Submission("Анна", "ИС-31", TestName, new() { new() { 1 }, new(), new() }, new() { "", "", " " });
-            await restored.RequestAsync<Grade>(Commands.SubmitAnswers, work, Commands.Result);
+            await SubmitAsync(restored, work with { AttemptId = (await IndependentAsync(restored)).AttemptId });
             var done = Assert.Single(_server.Monitor.Snapshot());
             Assert.True(done.Completed);
             Assert.Equal(1, done.Progress.Answered);
@@ -243,8 +246,8 @@ namespace SkillChecker.Tests
                 for (int i = 0; i < 30; i++) clients.Add(Connect());
                 foreach (var client in clients)
                     client.SetProgress(new StudentProgress(Guid.NewGuid(), "Анна | Петрова", "ИС-31"));
-                var requests = clients.Select(c => c.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData));
-                foreach (var test in await Task.WhenAll(requests))
+                var issued = await Task.WhenAll(clients.Select(IndependentAsync));
+                foreach (var test in issued)
                 {
                     Assert.Equal(3, test.Questions.Count);
                     Assert.Equal("Один | вариант", test.Questions[0].Text);
@@ -255,7 +258,7 @@ namespace SkillChecker.Tests
                 var data = new Submission("Анна | Петрова", "ИС-31", TestName,
                     new List<List<int>> { new List<int> { 1 }, new List<int> { 0, 2 }, new List<int>() },
                     new List<string> { "", "", Text });
-                var submissions = clients.Select(c => c.RequestAsync<Grade>(Commands.SubmitAnswers, data, Commands.Result));
+                var submissions = clients.Select((client, i) => SubmitAsync(client, data with { AttemptId = issued[i].AttemptId }));
                 foreach (var result in await Task.WhenAll(submissions))
                 {
                     Assert.Equal(100, result.Score);
@@ -277,9 +280,9 @@ namespace SkillChecker.Tests
             using var client = Connect();
             _server.SaveTestSettings(TestName, null, 0, false);
             Assert.Empty(await client.RequestAsync<List<TestListing>>(Commands.GetTests, true, Commands.TestsList));
-            await Assert.ThrowsAsync<ServerReplyException>(() => client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData));
+            await Assert.ThrowsAsync<ServerReplyException>(() => IndependentAsync(client));
             _server.SaveTestSettings(TestName, DateTime.Now.AddHours(1), 15, true);
-            var waiting = await client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
+            var waiting = await IndependentAsync(client);
             Assert.Empty(waiting.Questions);
             Assert.NotNull(waiting.WaitUntil);
             Assert.Equal(15, waiting.TimeMinutes);
@@ -324,7 +327,7 @@ namespace SkillChecker.Tests
             await socket.ConnectAsync(IPAddress.Loopback, _server.Port, timeout.Token);
             using var tls = await SecureChannel.ConnectAsync(socket.GetStream(), "127.0.0.1",
                 _server.CertificateFingerprint, timeout.Token);
-            var hello = ProtocolMessage.Request(ProtocolMessage.Hello, true) with { Version = 1 };
+            var hello = ProtocolMessage.Request(ProtocolMessage.Hello, true) with { Version = 2 };
             await hello.SendAsync(tls, timeout.Token);
             var error = await ProtocolMessage.ReadAsync(tls, timeout.Token);
             Assert.Equal(Commands.Error, error.Type);

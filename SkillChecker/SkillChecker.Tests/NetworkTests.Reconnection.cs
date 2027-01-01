@@ -65,18 +65,20 @@ namespace SkillChecker.Tests
             _server.CreateRoom(options);
             var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
             Guid id;
+            Guid submission = Guid.NewGuid();
             using (var first = Connect())
             {
                 await RegisterAsync(first, student);
                 id = (await SessionAsync(first)).State!.Id;
                 _server.UpdateRoom((run, now) => run.Start(now));
                 await QuestionsAsync(first, id);
-                Assert.Empty((await SubmitAsync(first, CorrectWork(student, id))).Answers);
+                Assert.Empty((await SendAttemptAsync(first, new SubmissionAttempt(submission, CorrectWork(student, id)))).Answers);
             }
 
             using var restored = Connect();
             await RegisterAsync(restored, student);
-            Assert.Null((await SessionAsync(restored, id)).Review);
+            Assert.False((await SessionAsync(restored, id)).State!.CanReview);
+            await Assert.ThrowsAsync<ServerReplyException>(() => ReviewAsync(restored, submission));
             await Assert.ThrowsAsync<ServerReplyException>(() => SubmitAsync(restored, CorrectWork(student, id)));
             _server.UpdateRoom((run, now) => run.Finish(now));
             _server.CloseRoom();
@@ -87,14 +89,15 @@ namespace SkillChecker.Tests
             var saved = await SessionAsync(reader, id);
             Assert.Equal(id, saved.State!.Id);
             Assert.Equal(RunStage.Finished, saved.State.Stage);
-            Assert.Equal(100, saved.Review!.Score);
-            Assert.Equal(3, saved.Review.Answers.Count);
+            var review = await ReviewAsync(reader, submission);
+            Assert.Equal(100, review.Score);
+            Assert.Equal(3, review.Answers.Count);
             Assert.Empty(_server.GetRoom()!.Members);
 
             using var other = Connect();
             await RegisterAsync(other, student with { SessionId = Guid.NewGuid() });
             await Assert.ThrowsAsync<ServerReplyException>(() => SessionAsync(other, id));
-            Assert.Null((await SessionAsync(other)).Review);
+            await Assert.ThrowsAsync<ServerReplyException>(() => ReviewAsync(other, submission));
             using var db = new StorageContext(_server.DbPath);
             Assert.Equal(id, Assert.Single(db.Results).RunId);
         }

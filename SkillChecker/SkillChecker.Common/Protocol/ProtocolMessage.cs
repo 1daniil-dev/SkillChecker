@@ -13,7 +13,7 @@ namespace SkillChecker.Common.Protocol
 
     public sealed record ProtocolMessage(int Version, Guid RequestId, string Type, JsonElement Payload)
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         public const string Hello = "HELLO";
         public const string Resumed = "RESUMED";
         public const string SettingsChanged = "SETTINGS_CHANGED";
@@ -26,17 +26,8 @@ namespace SkillChecker.Common.Protocol
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public SessionTicket? Ticket { get; init; }
 
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public bool TrackAttempt { get; init; }
-
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-        public bool ResumeOnly { get; init; }
-
         public static ProtocolMessage Request(string type, object payload)
         {
-            // Старый сервер ожидает название теста строкой и игнорирует новое поле.
-            if (type == Commands.GetTest && payload is IndependentTest test)
-                return Request(type, test.Name) with { TrackAttempt = true, ResumeOnly = test.ResumeOnly };
             return new ProtocolMessage(CurrentVersion, Guid.NewGuid(), type, JsonSerializer.SerializeToElement(payload, Options));
         }
 
@@ -107,8 +98,7 @@ namespace SkillChecker.Common.Protocol
     public sealed record SessionTicket(Guid SessionId, byte[] Token);
     public sealed record TestListing(string Name, DateTime? StartTime, int TimeMinutes);
     public sealed record IndependentTest(string Name, bool ResumeOnly = false);
-    public sealed record TestContent(List<QuestionView> Questions, DateTime? WaitUntil, int TimeMinutes,
-        bool SupportsSubmissionRecovery = false)
+    public sealed record TestContent(List<QuestionView> Questions, DateTime? WaitUntil, int TimeMinutes)
     {
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Guid? AttemptId { get; init; }

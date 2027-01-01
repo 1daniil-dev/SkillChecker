@@ -8,35 +8,25 @@ namespace SkillCheckerServer
     public partial class Server
     {
         private ProtocolMessage Submit(ProtocolMessage request, Submission data, long connection, Guid session,
-            DateTimeOffset receivedAt, Guid? submissionId = null)
+            DateTimeOffset receivedAt, Guid key)
         {
             if (string.IsNullOrWhiteSpace(data.StudentName) || string.IsNullOrWhiteSpace(data.Group) ||
                 string.IsNullOrWhiteSpace(data.TestName) || data.Answers == null || data.TextAnswers == null)
                 return request.Error("Не заполнены данные работы.");
 
             TestResult result;
-            Guid key = submissionId ?? Guid.NewGuid();
-            Grade grade;
-            SubmissionReceipt? receipt = null;
+            SubmissionReceipt receipt;
             bool notify;
             lock (_stateLock)
             {
                 var owner = Monitor.Find(connection, session);
-                if (submissionId.HasValue || data.RunId != null || _access != null)
-                {
-                    if (owner == null || owner.StudentName != data.StudentName || owner.Group != data.Group)
-                        return request.Error("Данные участника изменились.");
-                }
+                if (owner == null || owner.StudentName != data.StudentName || owner.Group != data.Group)
+                    return request.Error("Данные участника изменились.");
 
-                string? fingerprint = null;
-                TestResult? previous = null;
-                if (submissionId.HasValue)
-                {
-                    if (Works.IsRemoved(key)) return request.Error("Работа удалена преподавателем.");
-                    var bytes = JsonSerializer.SerializeToUtf8Bytes(new { session, data });
-                    fingerprint = Convert.ToHexString(SHA256.HashData(bytes));
-                    previous = Works.Find(key);
-                }
+                if (Works.IsRemoved(key)) return request.Error("Работа удалена преподавателем.");
+                var bytes = JsonSerializer.SerializeToUtf8Bytes(new { session, data });
+                var fingerprint = Convert.ToHexString(SHA256.HashData(bytes));
+                var previous = Works.Find(key);
 
                 notify = previous == null;
                 if (previous != null)
@@ -44,7 +34,6 @@ namespace SkillCheckerServer
                     if (previous.SubmissionFingerprint != fingerprint)
                         return request.Error("Идентификатор сдачи принадлежит другой работе.");
                     result = previous;
-                    grade = GradeFor(result);
                 }
                 else
                 {
@@ -61,25 +50,18 @@ namespace SkillCheckerServer
                         result.ParticipantId = session;
                     }
                     Works.Save(key, versionId.Value, result);
-                    grade = GradeFor(result);
                     if (data.RunId.HasValue && _run != null)
                     {
                         _run.MarkSubmitted(session);
                         _members[session] = _members[session] with { Score = result.Score, SubmissionId = key };
-                        _grades[session] = grade;
                     }
                     if (!data.RunId.HasValue) _independent.Remove(session);
                 }
 
                 bool deferred = result.RunId.HasValue && _run?.Id == result.RunId && !_run.CanReview;
-                if (SeparateReview)
-                {
-                    _grants[key] = new ReviewGrant(session, result.RunId, DateTimeOffset.UtcNow.AddMinutes(10));
-                    receipt = new SubmissionReceipt(key, result.Score, result.CorrectAnswers, result.TotalQuestions,
-                        deferred ? ReviewStatus.Pending : ReviewStatus.Available);
-                }
-                else if (deferred)
-                    grade = grade with { Answers = new List<GradedAnswer>() };
+                _grants[key] = new ReviewGrant(session, result.RunId, DateTimeOffset.UtcNow.AddMinutes(10));
+                receipt = new SubmissionReceipt(key, result.Score, result.CorrectAnswers, result.TotalQuestions,
+                    deferred ? ReviewStatus.Pending : ReviewStatus.Available);
             }
 
             if (session != Guid.Empty && notify)
@@ -89,7 +71,7 @@ namespace SkillCheckerServer
                 Monitor.Complete(connection, session, data.TestName, answered, result.TotalQuestions);
             }
             if (notify) ResultSubmitted?.Invoke(result, key);
-            return request.Reply(Commands.Result, (object?)receipt ?? grade);
+            return request.Reply(Commands.Result, receipt);
         }
 
         private static Grade GradeFor(TestResult result)
@@ -119,7 +101,7 @@ namespace SkillCheckerServer
             }
             else if (_independent.TryGetValue(session, out var attempt) && attempt.Test == data.TestName)
             {
-                if (attempt.RequiresId ? data.AttemptId != attempt.Id : data.AttemptId.HasValue)
+                if (data.AttemptId != attempt.Id)
                     return "Работа относится к другой попытке.";
                 if (attempt.IsExpired(receivedAt))
                 {
@@ -131,12 +113,7 @@ namespace SkillCheckerServer
             }
             else
             {
-                if (data.AttemptId.HasValue || _run != null || _access != null ||
-                    !Library.Settings().TryGetValue(data.TestName, out var settings) || !settings.Visible || settings.StartTime > DateTime.Now)
-                    return "Тест недоступен.";
-                var legacy = Library.Read(data.TestName);
-                questions = legacy;
-                versionId = legacy.VersionId;
+                return "Тест недоступен.";
             }
             if (data.Answers.Count != questions.Count || data.TextAnswers.Count != questions.Count)
                 return "Число ответов не совпадает с числом вопросов.";

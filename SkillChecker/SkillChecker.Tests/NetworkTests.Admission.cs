@@ -65,7 +65,7 @@ namespace SkillChecker.Tests
             Assert.Equal(id, _server.GetRoom()!.State.Id);
             Assert.Empty(await Catalog());
             await Assert.ThrowsAsync<ServerReplyException>(() =>
-                client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData));
+                IndependentAsync(client));
 
             _server.CloseRoom();
             Assert.Empty(await Catalog());

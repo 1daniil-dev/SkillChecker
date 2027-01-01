@@ -4,6 +4,9 @@ using System.Threading.Channels;
 
 namespace SkillChecker.Common.Protocol
 {
+    internal sealed class IncompatibleProtocolException()
+        : ProtocolException("Версии протокола различаются. Обновите оба приложения.");
+
     public sealed class ProtocolClient : IDisposable
     {
         private readonly string? _code;
@@ -15,7 +18,6 @@ namespace SkillChecker.Common.Protocol
         private TcpClient? _socket;
         private SslStream? _stream;
         private ProtocolChannel? _channel;
-        public bool UseTransfers { get; internal set; }
         private ChannelReader<ProtocolMessage>? _responses;
         private bool _monitoring;
         private volatile StudentProgress? _progress;
@@ -51,7 +53,7 @@ namespace SkillChecker.Common.Protocol
                     await AuthenticateAsync(_stream, timeout.Token).ConfigureAwait(false);
                     var responses = Channel.CreateBounded<ProtocolMessage>(1);
                     _responses = responses.Reader;
-                    _channel = UseTransfers ? new ProtocolChannel(_stream, false) : null;
+                    _channel = new ProtocolChannel(_stream, false);
                     _ = ReceiveAsync(_stream, _channel, responses.Writer);
                     if (type != ProtocolMessage.Ping && _progress is StudentProgress current)
                         await ExchangeAsync<bool>(ProtocolMessage.Ping, current, ProtocolMessage.Ping, timeout.Token).ConfigureAwait(false);
@@ -61,7 +63,7 @@ namespace SkillChecker.Common.Protocol
                         _ = MonitorAsync();
                     }
                 }
-                if (UseTransfers && type != ProtocolMessage.Ping)
+                if (type != ProtocolMessage.Ping)
                     timeout.CancelAfter(TransferBudget.RequestTimeout);
                 T result = await ExchangeAsync<T>(type, payload, expected, timeout.Token).ConfigureAwait(false);
                 SetStatus("");
@@ -90,6 +92,8 @@ namespace SkillChecker.Common.Protocol
                 with { Ticket = _ticket };
             await hello.SendAsync(stream, token).ConfigureAwait(false);
             var reply = await ProtocolMessage.ReadAsync(stream, token).ConfigureAwait(false);
+            if (reply.Version != ProtocolMessage.CurrentVersion)
+                throw new IncompatibleProtocolException();
             if (_ticket != null && reply.Type == ProtocolMessage.Resumed)
             {
                 if (!reply.Response<bool>(hello, ProtocolMessage.Resumed))
@@ -109,14 +113,13 @@ namespace SkillChecker.Common.Protocol
             _ticket = null;
         }
 
-        private async Task ReceiveAsync(SslStream stream, ProtocolChannel? channel, ChannelWriter<ProtocolMessage> responses)
+        private async Task ReceiveAsync(SslStream stream, ProtocolChannel channel, ChannelWriter<ProtocolMessage> responses)
         {
             try
             {
                 while (!_stop.IsCancellationRequested)
                 {
-                    var message = channel == null ? await ProtocolMessage.ReadAsync(stream, _stop.Token).ConfigureAwait(false)
-                        : await channel.ReadAsync(_stop.Token).ConfigureAwait(false);
+                    var message = await channel.ReadAsync(_stop.Token).ConfigureAwait(false);
                     if (message.Type == ProtocolMessage.SettingsChanged && message.Version == ProtocolMessage.CurrentVersion)
                     {
                         if (stream == _stream) SettingsChanged?.Invoke();
@@ -136,8 +139,7 @@ namespace SkillChecker.Common.Protocol
         private async Task<T> ExchangeAsync<T>(string type, object payload, string expected, CancellationToken token)
         {
             ProtocolMessage request = ProtocolMessage.Request(type, payload);
-            if (_channel == null) await request.SendAsync(_stream!, token).ConfigureAwait(false);
-            else await _channel.SendAsync(request, token).ConfigureAwait(false);
+            await _channel!.SendAsync(request, token).ConfigureAwait(false);
             ProtocolMessage reply;
             try
             {
@@ -172,6 +174,11 @@ namespace SkillChecker.Common.Protocol
                 }
                 catch (Exception) when (_stop.IsCancellationRequested)
                 {
+                    return;
+                }
+                catch (IncompatibleProtocolException ex)
+                {
+                    SetStatus(ex.Message);
                     return;
                 }
                 catch (CertificateMismatchException)

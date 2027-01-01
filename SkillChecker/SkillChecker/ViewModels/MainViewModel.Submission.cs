@@ -15,7 +15,7 @@ namespace SkillChecker.ViewModels
         private int _retryCount;
 
         public bool SubmissionPending => _pendingSubmission != null;
-        public Visibility RetryVisibility => SubmissionPending && _clientService.SupportsSubmissionRecovery
+        public Visibility RetryVisibility => SubmissionPending
             ? Visibility.Visible : Visibility.Collapsed;
 
         private void ShowResult(bool timedOut = false)
@@ -51,34 +51,17 @@ namespace SkillChecker.ViewModels
 
             try
             {
-                if (SeparateReview)
-                {
-                    var receipt = await _clientService.SubmitForReceiptAsync(attempt);
-                    if (_pendingSubmission != attempt) return;
-                    receipt.Validate(attempt.Id, _questions.Count);
-                    _attemptId = null;
-                    ClearSubmission();
-                    await ConfirmGradeAsync(receipt);
-                    return;
-                }
-                var grade = await _clientService.SubmitAnswersAsync(attempt);
+                var receipt = await _clientService.SubmitForReceiptAsync(attempt);
                 if (_pendingSubmission != attempt) return;
-                DisplayGrade(grade, _timedOut);
+                receipt.Validate(attempt.Id, _questions.Count);
                 _attemptId = null;
                 ClearSubmission();
-                if (!_awaitReview) EndConnection();
+                await ConfirmGradeAsync(receipt);
             }
             catch (Exception ex)
             {
                 if (_pendingSubmission != attempt) return;
-                if (!_clientService.SupportsSubmissionRecovery)
-                {
-                    ClearSubmission();
-                    EndConnection();
-                    ResultScore = "Ошибка";
-                    ResultCorrect = "Сервер не поддерживает повторную сдачу. Уточните результат у преподавателя. " + ex.Message;
-                }
-                else if (ex is IOException or SocketException or OperationCanceledException or TimeoutException)
+                if (ex is IOException or SocketException or OperationCanceledException or TimeoutException)
                 {
                     ResultScore = "Нет связи";
                     ResultCorrect = "Сдача не подтверждена. Не закрывайте приложение. " +

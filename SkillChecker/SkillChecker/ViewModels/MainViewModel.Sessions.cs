@@ -43,11 +43,6 @@ namespace SkillChecker.ViewModels
                 {
                     if (_reviewReceipt != null && state.CanReview)
                         await LoadReviewAsync(_reviewReceipt);
-                    else if (reply.Review != null)
-                    {
-                        DisplayGrade(reply.Review, false);
-                        EndConnection();
-                    }
                     return;
                 }
                 if (AppState is AppState.Testing or AppState.Review)

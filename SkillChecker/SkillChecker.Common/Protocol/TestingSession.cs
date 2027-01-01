@@ -1,6 +1,6 @@
 ﻿namespace SkillChecker.Common.Protocol
 {
-    public sealed record SessionReply(RunState? State, Grade? Review = null);
+    public sealed record SessionReply(RunState? State);
     public sealed record SessionTest(Guid Id, string Name);
 
     public enum RunStage { Waiting, Running, Finished }

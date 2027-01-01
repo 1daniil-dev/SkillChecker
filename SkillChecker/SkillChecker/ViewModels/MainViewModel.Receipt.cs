@@ -7,7 +7,6 @@ namespace SkillChecker.ViewModels
 {
     public partial class MainViewModel
     {
-        internal bool SeparateReview { get; set; }
         private SubmissionReceipt? _reviewReceipt;
         private bool _readingReview;
 

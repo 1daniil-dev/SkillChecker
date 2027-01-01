@@ -7,7 +7,7 @@ namespace SkillChecker.Common.Protocol
         public static string? Warning(string name, List<Question> questions)
         {
             var views = questions.ConvertAll(q => new QuestionView { Text = q.Text, Type = q.Type, Options = q.Options });
-            var content = new TestContent(views, null, TestSettings.MaxMinutes, SupportsSubmissionRecovery: true)
+            var content = new TestContent(views, null, TestSettings.MaxMinutes)
             {
                 AttemptId = Guid.Empty,
                 SecondsLeft = TestSettings.MaxMinutes * 60

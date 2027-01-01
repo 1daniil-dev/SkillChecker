@@ -82,9 +82,7 @@ namespace SkillChecker.Desktop.Tests
         public Task SeparateReviewKeepsConfirmedScore(bool immediate) => _wpf.RunAsync(async () =>
         {
             using var session = new StudentSession();
-            session.Server.SeparateReview = true;
             var student = session.Student;
-            student.SeparateReview = true;
             await JoinAsync(session, new RunOptions(StudentSession.TestName, "ИС", 15, ImmediateReview: immediate));
             await StartAsync(session);
             student.ToggleOptionCommand.Execute(1);

@@ -9,7 +9,6 @@ namespace SkillChecker.Services
     public sealed class ClientService : IDisposable
     {
         private ProtocolClient? _client;
-        public bool SupportsSubmissionRecovery { get; private set; }
         public event Action<string>? StatusChanged;
         public event Action? SettingsChanged;
 
@@ -92,14 +91,14 @@ namespace SkillChecker.Services
             {
                 content = await client.RequestAsync<TestContent>(Cmd.GetTest, selection, Cmd.TestData);
             }
-            catch (Exception ex) when (client.UseTransfers && client == _client &&
+            catch (Exception ex) when (client == _client &&
                 ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or TimeoutException)
             {
                 if (!runId.HasValue) selection = new IndependentTest(name, ResumeOnly: true);
                 content = await client.RequestAsync<TestContent>(Cmd.GetTest, selection, Cmd.TestData);
             }
 
-            if (client.UseTransfers && !content.WaitUntil.HasValue && Environment.TickCount64 - started >= 1000)
+            if (!content.WaitUntil.HasValue && Environment.TickCount64 - started >= 1000)
             {
                 if (runId.HasValue)
                 {
@@ -115,7 +114,6 @@ namespace SkillChecker.Services
                 }
                 if (content.SecondsLeft == 0) throw new ServerReplyException("Время тестирования истекло.");
             }
-            SupportsSubmissionRecovery = content.SupportsSubmissionRecovery;
             var result = new TestQuestionsResult
             {
                 TimeMinutes = content.TimeMinutes,
@@ -137,16 +135,8 @@ namespace SkillChecker.Services
         public Task<Grade> ReviewAsync(Guid submissionId) =>
             Client.RequestAsync<Grade>(Cmd.GetReview, submissionId, Cmd.Review);
 
-        public Task<Grade> SubmitAnswersAsync(SubmissionAttempt attempt)
-        {
-            return SupportsSubmissionRecovery
-                ? Client.RequestAsync<Grade>(Cmd.SubmitOnce, attempt, Cmd.Result)
-                : Client.RequestAsync<Grade>(Cmd.SubmitAnswers, attempt.Work, Cmd.Result);
-        }
-
         public void Disconnect()
         {
-            SupportsSubmissionRecovery = false;
             _client?.Dispose();
             _client = null;
         }

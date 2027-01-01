@@ -10,7 +10,6 @@ namespace SkillChecker.Tests
         [Fact]
         public async Task GradeIsConfirmedBeforeReviewAndReviewRequiresOwner()
         {
-            _server.SeparateReview = true;
             _server.OpenAccess([TestName]);
             using var client = Connect();
             var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
@@ -33,7 +32,6 @@ namespace SkillChecker.Tests
         [Fact]
         public async Task DeferredReviewIsProtectedEvenWithKnownSubmissionId()
         {
-            _server.SeparateReview = true;
             _server.CreateRoom(new RunOptions(TestName, "ИС", 15));
             using var client = Connect();
             var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
@@ -47,7 +45,7 @@ namespace SkillChecker.Tests
             await Assert.ThrowsAsync<ServerReplyException>(() => ReviewAsync(client, attempt.Id));
             _server.UpdateRoom((room, now) => room.Finish(now));
             _server.CloseRoom();
-            Assert.Null((await SessionAsync(client, run)).Review);
+            Assert.True((await SessionAsync(client, run)).State!.CanReview);
             Assert.Equal(3, (await ReviewAsync(client, attempt.Id)).Answers.Count);
         }
     }

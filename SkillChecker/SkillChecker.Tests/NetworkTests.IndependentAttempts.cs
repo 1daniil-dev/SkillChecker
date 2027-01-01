@@ -89,12 +89,10 @@ namespace SkillChecker.Tests
         }
 
         [Fact]
-        public void IndependentRequestKeepsLegacyStringPayload()
+        public void IndependentRequestUsesExplicitObject()
         {
             var message = ProtocolMessage.Request(Commands.GetTest, new IndependentTest(TestName));
-            Assert.Equal(TestName, message.Body<string>());
-            Assert.True(message.TrackAttempt);
-            Assert.False(ProtocolMessage.Request(Commands.GetTest, TestName).TrackAttempt);
+            Assert.Equal(new IndependentTest(TestName), message.Body<IndependentTest>());
         }
     }
 }

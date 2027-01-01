@@ -18,14 +18,14 @@ namespace SkillChecker.Tests
             }).ToList();
             TestDocument.ValidateQuestions(questions);
             var views = questions.ConvertAll(q => new QuestionView { Text = q.Text, Type = q.Type });
-            var data = ProtocolMessage.Request(Commands.TestData, new TestContent(views, null, 30, true));
+            var data = ProtocolMessage.Request(Commands.TestData, new TestContent(views, null, 30));
             using var stream = new MemoryStream();
             await data.SendAsync(stream, default);
             Assert.InRange(stream.Length, 1, 20000);
 
             var grade = new Grade(0, 0, questions.ConvertAll(q => new GradedAnswer(false, [], q.AcceptableAnswers)));
             var review = deferred
-                ? data.Reply(RunState.Command, new SessionReply(null, grade))
+                ? data.Reply(RunState.Command, new { State = (RunState?)null, Review = grade })
                 : data.Reply(Commands.Result, grade);
             await Assert.ThrowsAsync<ProtocolException>(() => review.SendAsync(Stream.Null, default));
         }

@@ -6,7 +6,7 @@ using SkillChecker.Common.Protocol;
 
 namespace SkillChecker.Tests
 {
-    public class ProtocolV2Tests
+    public class ProtocolConnectionTests
     {
         [Fact]
         public void ResponsesRequireMatchingVersionTypeAndId()
@@ -17,6 +17,28 @@ namespace SkillChecker.Tests
             Assert.Throws<ProtocolException>(() => (reply with { RequestId = Guid.NewGuid() }).Response<bool>(request, Commands.TestData));
             Assert.Throws<ProtocolException>(() => reply.Response<bool>(request, "UNKNOWN"));
             Assert.Throws<ServerReplyException>(() => request.Error("Нет теста").Response<bool>(request, Commands.TestData));
+        }
+
+        [Fact]
+        public async Task LegacyTeacherIsRejectedDuringHello()
+        {
+            using var certificate = SecureChannel.CreateCertificate();
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var token = timeout.Token;
+            using var client = new ProtocolClient("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port,
+                SecureChannel.Fingerprint(certificate));
+            var response = client.RequestAsync<bool>("Echo", true, "Echo");
+            using var peer = await listener.AcceptTcpClientAsync(token);
+            using var stream = new SslStream(peer.GetStream());
+            await stream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = certificate }, token);
+            var hello = await ProtocolMessage.ReadAsync(stream, token);
+            Assert.Equal(3, hello.Version);
+            await (hello with { Version = 2 }).SendAsync(stream, token);
+            var error = await Assert.ThrowsAnyAsync<ProtocolException>(() => response);
+            Assert.Contains("Обновите оба приложения", error.Message);
+            Assert.False(listener.Pending());
         }
 
         [Theory]
@@ -40,11 +62,11 @@ namespace SkillChecker.Tests
                 await stream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = certificate }, token);
                 if (trusted)
                 {
-                    for (int i = 0; i < 2; i++)
-                    {
-                        var message = await ProtocolMessage.ReadAsync(stream, token);
-                        await message.SendAsync(stream, token);
-                    }
+                    var hello = await ProtocolMessage.ReadAsync(stream, token);
+                    await hello.SendAsync(stream, token);
+                    var channel = new ProtocolChannel(stream, true);
+                    var message = await channel.ReadAsync(token);
+                    await channel.SendAsync(message, token);
                     Assert.Equal(text, await response);
                 }
             }

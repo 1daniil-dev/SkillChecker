@@ -8,6 +8,7 @@ namespace SkillChecker.Common.Protocol
         private readonly SemaphoreSlim _writer = new(1, 1);
         private readonly Channel<TransferFrame> _acks = Channel.CreateBounded<TransferFrame>(1);
         private volatile TransferFrame? _expected;
+        public Func<bool>? CanSubmit { get; init; }
         public Action? OnActivity { get; init; }
         public Action? OnSubmission { get; init; }
         public DateTimeOffset ReceivedAt { get; private set; }
@@ -38,6 +39,8 @@ namespace SkillChecker.Common.Protocol
                     if (part.Number == MessageLimits.Parts(body.Bytes.Length))
                         _expected = Control(FrameKind.Received, first);
                     await WriteAsync(part, timeout.Token).ConfigureAwait(false);
+                    // Движение потока поддерживает статус связи. Получение подтверждает только RECEIVED.
+                    if (server) OnActivity?.Invoke();
                     timeout.Progress();
                 }
                 await ExpectAsync(timeout.Token).ConfigureAwait(false);
@@ -118,7 +121,11 @@ namespace SkillChecker.Common.Protocol
         private async Task<ProtocolMessage> ReceiveAsync(TransferFrame first, CancellationToken token)
         {
             using var timeout = new TransferTimeout(token);
-            if (first.Kind == FrameKind.Data && first.Command == Commands.SubmitOnce)
+            bool submission = first.Command == Commands.SubmitOnce;
+            if (server && (first.Command is Commands.TestData or Commands.TestsList or Commands.Review or Commands.Result ||
+                submission && CanSubmit?.Invoke() == false && first.Kind == FrameKind.Begin) || !server && submission)
+                throw new ProtocolException("Команда недоступна на этом соединении.");
+            if (first.Kind == FrameKind.Data && submission)
                 OnSubmission?.Invoke();
             using var reservation = first.Number > MessageLimits.ControlBytes
                 ? await TransferBudget.Shared.ReceiveAsync(timeout.Token).ConfigureAwait(false) : null;

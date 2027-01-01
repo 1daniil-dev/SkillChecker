@@ -68,7 +68,6 @@ namespace SkillChecker.Desktop.Tests
             var student = session.Student;
             student.ToggleOptionCommand.Execute(1);
             student.ReviewCommand.Execute(null);
-            var port = session.Server.Port;
             session.Server.Stop();
 
             student.SubmitCommand.Execute(null);
@@ -77,7 +76,7 @@ namespace SkillChecker.Desktop.Tests
             using var db = new StorageContext(session.Server.DbPath);
             Assert.Empty(db.Results);
 
-            session.RestartWithoutCode(port);
+            session.ResumeListener();
             if (manual)
             {
                 student.RetrySubmissionCommand.Execute(null);
@@ -89,6 +88,24 @@ namespace SkillChecker.Desktop.Tests
             Assert.StartsWith("Работа принята", student.ResultCorrect);
             Assert.True(student.ResultItems[0].IsCorrect);
             Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);
+        });
+
+        [Fact]
+        public Task NewServerRejectsUnsavedAttemptFromPreviousProcess() => _wpf.RunAsync(async () =>
+        {
+            using var session = new StudentSession();
+            session.Server.Lesson.SetRequired(false);
+            await session.StartAsync();
+            var student = session.Student;
+            var port = session.Server.Port;
+            session.Server.Stop();
+            session.RestartWithoutCode(port);
+            student.SubmitCommand.Execute(null);
+            await session.UntilAsync(() => !student.Busy && student.ResultScore == "Ошибка");
+            Assert.True(student.SubmissionPending);
+            Assert.Contains("Тест недоступен", student.ResultCorrect);
+            using var db = new StorageContext(session.Server.DbPath);
+            Assert.Empty(db.Results);
         });
 
         [Fact]

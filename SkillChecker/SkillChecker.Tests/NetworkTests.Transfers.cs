@@ -7,8 +7,6 @@ namespace SkillChecker.Tests
         [Fact]
         public async Task ResumingLargeTestPreservesAttemptAndDeadline()
         {
-            _server.UseTransfers = true;
-            _server.SeparateReview = true;
             var bytes = new byte[900_000];
             new Random(41).NextBytes(bytes);
             var questions = _server.Library.Read(TestName);
@@ -17,7 +15,6 @@ namespace SkillChecker.Tests
             _server.Library.Save(TestName, questions);
             _server.OpenAccess([TestName]);
             using var client = Connect();
-            client.UseTransfers = true;
             await RegisterAsync(client, new StudentProgress(Guid.NewGuid(), "Анна", "ИС"));
             Task<TestContent> Resume() => client.RequestAsync<TestContent>(Commands.GetTest,
                 new IndependentTest(TestName, ResumeOnly: true), Commands.TestData);

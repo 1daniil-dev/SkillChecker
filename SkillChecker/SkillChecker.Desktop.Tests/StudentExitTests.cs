@@ -77,7 +77,7 @@ namespace SkillChecker.Desktop.Tests
             var student = session.Student;
             student.ToggleOptionCommand.Execute(1);
             ExitDialog.Check(() => student.CancelTestCommand.Execute(null), true, "Выйти без сдачи");
-            Assert.Equal(AppState.Auth, student.AppState);
+            await session.UntilAsync(() => !student.EndingAttempt && student.AppState == AppState.Auth);
             Assert.True(student.IsConnected);
             using var db = new StorageContext(session.Server.DbPath);
             Assert.Empty(db.Results);
@@ -119,6 +119,7 @@ namespace SkillChecker.Desktop.Tests
             ExitDialog.Check(() => Assert.False(student.ConfirmLeaving()), null, "Выйти",
                 _ => student.RetrySubmissionCommand.Execute(null));
             Assert.False(student.SubmissionPending);
+            await session.UntilAsync(() => !student.Busy && student.ResultItems.Count > 0);
             Assert.True(student.ResultItems[0].IsCorrect);
         });
     }

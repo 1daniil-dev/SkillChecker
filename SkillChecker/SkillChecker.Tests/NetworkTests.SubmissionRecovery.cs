@@ -9,8 +9,14 @@ namespace SkillChecker.Tests
 {
     public sealed partial class NetworkTests
     {
-        private static Task<Grade> SendAttemptAsync(ProtocolClient client, SubmissionAttempt attempt) =>
-            client.RequestAsync<Grade>(Commands.SubmitOnce, attempt, Commands.Result);
+        private static async Task<Grade> SendAttemptAsync(ProtocolClient client, SubmissionAttempt attempt)
+        {
+            var receipt = await client.RequestAsync<SubmissionReceipt>(Commands.SubmitOnce, attempt, Commands.Result);
+            receipt.Validate(attempt.Id, attempt.Work.Answers.Count);
+            return receipt.Review == ReviewStatus.Available
+                ? await ReviewAsync(client, attempt.Id)
+                : new Grade(receipt.Score, receipt.CorrectAnswers, []);
+        }
 
         [Theory]
         [InlineData(true)]
@@ -25,8 +31,8 @@ namespace SkillChecker.Tests
             using (var first = Connect())
             {
                 await RegisterAsync(first, student);
-                var content = await first.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
-                Assert.True(content.SupportsSubmissionRecovery);
+                attempt = attempt with { Work = attempt.Work with { AttemptId = (await IndependentAsync(first)).AttemptId } };
+                Assert.NotNull(attempt.Work.AttemptId);
                 Assert.Equal(100, (await SendAttemptAsync(first, attempt)).Score);
             }
 
@@ -53,7 +59,7 @@ namespace SkillChecker.Tests
             var attempt = new SubmissionAttempt(Guid.NewGuid(), CorrectWork(student, id));
             await Assert.ThrowsAsync<ServerReplyException>(() => SendAttemptAsync(client, attempt));
             _server.UpdateRoom((run, now) => run.Start(now));
-            Assert.True((await QuestionsAsync(client, id)).SupportsSubmissionRecovery);
+            Assert.Equal(3, (await QuestionsAsync(client, id)).Questions.Count);
             Assert.Empty((await SendAttemptAsync(client, attempt)).Answers);
             Assert.Empty((await SendAttemptAsync(client, attempt)).Answers);
             await Assert.ThrowsAsync<ServerReplyException>(() =>
@@ -77,11 +83,11 @@ namespace SkillChecker.Tests
             using var client = Connect();
             await Assert.ThrowsAsync<ServerReplyException>(() => SendAttemptAsync(client, attempt));
             await RegisterAsync(client, student);
-            await client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
+            attempt = attempt with { Work = attempt.Work with { AttemptId = (await IndependentAsync(client)).AttemptId } };
             await Assert.ThrowsAsync<ServerReplyException>(() => SendAttemptAsync(client, attempt with { Id = Guid.Empty }));
             Assert.Equal(100, (await SendAttemptAsync(client, attempt)).Score);
 
-            var changed = CorrectWork(student, null);
+            var changed = CorrectWork(student, null) with { AttemptId = attempt.Work.AttemptId };
             changed.Answers[0].Clear();
             await Assert.ThrowsAsync<ServerReplyException>(() => SendAttemptAsync(client, attempt with { Work = changed }));
             using var other = Connect();
@@ -131,7 +137,7 @@ namespace SkillChecker.Tests
             using (var first = Connect())
             {
                 await RegisterAsync(first, student);
-                await first.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
+                attempt = attempt with { Work = attempt.Work with { AttemptId = (await IndependentAsync(first)).AttemptId } };
                 Assert.Equal(100, (await SendAttemptAsync(first, attempt)).Score);
             }
             _server.Stop();

@@ -15,7 +15,6 @@ namespace SkillCheckerServer
         private List<Question> _runQuestions = new();
         private int? RunVersionId => (_runQuestions as VersionQuestions)?.VersionId;
         private readonly Dictionary<Guid, RoomMember> _members = new();
-        private readonly Dictionary<Guid, Grade> _grades = new();
         private sealed record PendingReview(Guid SubmissionId, DateTimeOffset Until, SessionReply Reply);
         private readonly Dictionary<Guid, PendingReview> _reviews = new();
         private HashSet<string>? _access;
@@ -106,7 +105,7 @@ namespace SkillCheckerServer
                 int attempts = _independent.Count;
                 if (room == null && open == 0 && attempts == 0) return null;
                 return new ShutdownStatus(room?.Options, room?.Stage, room?.Members.Count() ?? 0,
-                    room?.Members.Count(_grades.ContainsKey) ?? 0, open, attempts);
+                    room?.Members.Count(id => _members[id].SubmissionId.HasValue) ?? 0, open, attempts);
             }
         }
 
@@ -170,12 +169,11 @@ namespace SkillCheckerServer
                         if (member.SubmissionId is not Guid submissionId) continue;
                         if (_grants.TryGetValue(submissionId, out var grant))
                             _grants[submissionId] = grant with { Until = now.AddMinutes(10) };
-                        var reply = new SessionReply(StateFor(_run, member.Id, now), SeparateReview ? null : _grades[member.Id]);
+                        var reply = new SessionReply(StateFor(_run, member.Id, now));
                         _reviews[member.Id] = new PendingReview(submissionId, now.AddMinutes(10), reply);
                     }
                 }
                 _members.Clear();
-                _grades.Clear();
                 _run = null;
                 _access = new HashSet<string>();
                 SettingsChanged?.Invoke();
@@ -226,8 +224,7 @@ namespace SkillCheckerServer
                 _run.Remove(id);
                 return request.Reply(RunState.Leave, true);
             }
-            _grades.TryGetValue(id, out var grade);
-            return request.Reply(RunState.Command, new SessionReply(StateFor(_run, id, now), !SeparateReview && _run.CanReview ? grade : null));
+            return request.Reply(RunState.Command, new SessionReply(StateFor(_run, id, now)));
         }
 
         private ProtocolMessage SessionQuestions(ProtocolMessage request, long connection, Guid id)
@@ -236,13 +233,13 @@ namespace SkillCheckerServer
             var now = DateTimeOffset.UtcNow;
             _run?.Advance(now);
             if (_run == null || _run.Id != test.Id || _run.Options.Test != test.Name ||
-                Monitor.Find(connection, id) == null || _grades.ContainsKey(id) ||
+                Monitor.Find(connection, id) == null || !_members.TryGetValue(id, out var member) || member.SubmissionId.HasValue ||
                 _run.Stage != RunStage.Running || _run.Remaining(id, now) is not > 0)
                 return request.Error("Тестирование недоступно.");
             var views = new List<QuestionView>();
             foreach (var q in _runQuestions)
                 views.Add(new QuestionView { Text = q.Text, Type = q.Type, Options = q.Options });
-            return request.Reply(Commands.TestData, new TestContent(views, null, _run.Options.Minutes, SupportsSubmissionRecovery: true));
+            return request.Reply(Commands.TestData, new TestContent(views, null, _run.Options.Minutes));
         }
     }
 }

@@ -25,9 +25,9 @@ namespace SkillCheckerServer
         public WorkStore Works { get; }
         public RunStore Runs { get; }
         public string DbPath { get; }
-        internal bool UseTransfers { get; set; }
         private readonly System.Collections.Concurrent.ConcurrentDictionary<long, Guid> _incoming = new();
 
+        private readonly SemaphoreSlim _deliveries = new(4, 4);
         private readonly object _stateLock = new object();
 
         public event Action<TestResult, Guid>? ResultSubmitted;
@@ -67,6 +67,18 @@ namespace SkillCheckerServer
                 certificate.Dispose();
                 throw;
             }
+        }
+
+        private sealed class Delivery(SemaphoreSlim queue) : IDisposable
+        {
+            public void Dispose() => queue.Release();
+        }
+
+        private async Task<Delivery> ReserveDeliveryAsync(CancellationToken token)
+        {
+            if (!await _deliveries.WaitAsync(TimeSpan.FromSeconds(8), token).ConfigureAwait(false))
+                throw new TimeoutException("Очередь выдачи занята.");
+            return new Delivery(_deliveries);
         }
 
         public void Stop()
@@ -121,19 +133,20 @@ namespace SkillCheckerServer
                     AllowTlsResume = false
                 }, timeout.Token).ConfigureAwait(false);
                 bool ready = false;
-                var channel = UseTransfers ? new ProtocolChannel(tls, true)
+                var channel = new ProtocolChannel(tls, true)
                 {
+                    CanSubmit = () => Monitor.Find(connection, session) != null,
                     OnActivity = () => Monitor.Touch(connection, session),
                     OnSubmission = () => _incoming[connection] = session
-                } : null;
+                };
 
-                Task Send(ProtocolMessage message) => ready && channel != null
+                Task Send(ProtocolMessage message) => ready
                     ? channel.SendAsync(message, timeout.Token) : message.SendAsync(tls, timeout.Token);
                 Task<bool> changed = changes.Reader.WaitToReadAsync(token).AsTask();
                 while (!token.IsCancellationRequested)
                 {
-                    timeout.CancelAfter(TimeSpan.FromSeconds(ready ? (channel == null ? 35 : 90) : 10));
-                    var read = ready && channel != null ? channel.ReadAsync(timeout.Token)
+                    timeout.CancelAfter(TimeSpan.FromSeconds(ready ? 90 : 10));
+                    var read = ready ? channel.ReadAsync(timeout.Token)
                         : ProtocolMessage.ReadAsync(tls, timeout.Token);
                     while (ready && await Task.WhenAny(read, changed).ConfigureAwait(false) == changed)
                     {
@@ -143,10 +156,10 @@ namespace SkillCheckerServer
                         changed = changes.Reader.WaitToReadAsync(token).AsTask();
                     }
                     var request = await read.ConfigureAwait(false);
-                    timeout.CancelAfter(TimeSpan.FromSeconds(ready && channel != null ? 90 : 15));
+                    timeout.CancelAfter(TimeSpan.FromSeconds(ready ? 90 : 15));
                     if (request.Version != ProtocolMessage.CurrentVersion || (!ready && request.Type != ProtocolMessage.Hello))
                     {
-                        await request.Error("Обновите клиент SkillChecker до протокола v2.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                        await request.Error("Обновите клиент SkillChecker до протокола v3.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
                         return;
                     }
                     if (!ready)
@@ -157,6 +170,9 @@ namespace SkillCheckerServer
                             ((IPEndPoint)client.Client.RemoteEndPoint!).Address, CertificateFingerprint, timeout.Token).ConfigureAwait(false))
                             return;
                     }
+                    // Ограничиваем и подготовку JSON до записи в сеть, не задерживая приём работ.
+                    using var delivery = request.Type is Commands.GetTest or Commands.GetReview or Commands.GetTests
+                        ? await ReserveDeliveryAsync(timeout.Token).ConfigureAwait(false) : null;
                     ProtocolMessage response;
                     try
                     {
@@ -178,7 +194,7 @@ namespace SkillCheckerServer
                             response = request.Reply(ProtocolMessage.Ping, true) with { Ticket = issued };
                         }
                         else
-                            response = ProcessCommand(request, connection, session, channel?.ReceivedAt ?? DateTimeOffset.UtcNow);
+                            response = ProcessCommand(request, connection, session, channel.ReceivedAt);
                     }
                     catch (JsonException)
                     {

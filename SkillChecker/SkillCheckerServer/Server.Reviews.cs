@@ -8,7 +8,6 @@ namespace SkillCheckerServer
 {
     public partial class Server
     {
-        internal bool SeparateReview { get; set; }
         private sealed record ReviewGrant(Guid Session, Guid? Run, DateTimeOffset Until);
         private readonly Dictionary<Guid, ReviewGrant> _grants = new();
 
