@@ -50,6 +50,7 @@ namespace SkillChecker.Desktop.Tests
         {
             using var session = new StudentSession();
             var server = session.Server;
+            server.Library.Save("История", server.Library.Read(StudentSession.TestName));
             server.OpenAccess(new[] { StudentSession.TestName, "История" });
             ExitDialog.Check(() => Assert.False(ServerExitDialog.Confirm(server.GetShutdownStatus)), null,
                 "Закрыть сервер", dialog =>

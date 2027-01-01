@@ -10,15 +10,17 @@ namespace SkillChecker.Teacher.Views
     public partial class TestEditorWindow : Window
     {
         private readonly SqliteLibrary _library;
+        private readonly List<string> _openTests;
         private int? _version;
         private bool _isNew;
 
         public ObservableCollection<EditorQuestion> Questions { get; } = new ObservableCollection<EditorQuestion>();
 
-        public TestEditorWindow(SqliteLibrary library, string? testName)
+        public TestEditorWindow(SqliteLibrary library, string? testName, List<string>? openTests = null)
         {
             InitializeComponent();
             _library = library;
+            _openTests = openTests ?? [];
             _isNew = testName == null;
             QuestionList.ItemsSource = Questions;
 
@@ -171,7 +173,10 @@ namespace SkillChecker.Teacher.Views
                     MessageBoxResult answer = SkillChecker.Desktop.NoticeWindow.Present("Тест «" + name + "» уже существует. Перезаписать?", "SkillChecker", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                     if (answer != MessageBoxResult.Yes) return;
                 }
-                _library.Save(name, questions, expectedVersion: _version);
+                TestSettings? settings = null;
+                string original = name;
+                if (!TestSizeNotice.Confirm(_library, _openTests, questions, ref name, ref settings)) return;
+                _library.Save(name, questions, settings, expectedVersion: name == original ? _version : 0);
             }
             catch (Exception ex)
             {

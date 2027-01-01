@@ -110,6 +110,7 @@ namespace SkillCheckerServer
                     return request.Error("Тест недоступен.");
 
                 var questions = Library.Read(testName);
+                CheckDistribution(testName, questions);
                 var views = new List<QuestionView>();
                 DateTime? waitUntil = _access == null && config?.StartTime > DateTime.Now ? config.StartTime : null;
                 if (waitUntil == null)

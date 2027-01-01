@@ -153,7 +153,7 @@ namespace SkillChecker.Teacher
 
         private void OpenEditor(string? testName)
         {
-            TestEditorWindow window = new TestEditorWindow(_viewModel.Library, testName);
+            TestEditorWindow window = new TestEditorWindow(_viewModel.Library, testName, _viewModel.Allowed);
             window.Owner = this;
             window.ShowDialog();
             _viewModel.RefreshAfterEditor();

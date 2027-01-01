@@ -40,12 +40,25 @@ namespace SkillCheckerServer
             _savedMinutes = _run.Options.Minutes;
         }
 
+        private readonly HashSet<int> _checkedVersions = new();
+
+        private void CheckDistribution(string name, VersionQuestions questions)
+        {
+            if (_checkedVersions.Contains(questions.VersionId)) return;
+            if (TestTransferSize.Warning(name, questions) is string warning)
+                throw new InvalidOperationException(warning);
+            _checkedVersions.Add(questions.VersionId);
+        }
+
         public void OpenAccess(IEnumerable<string> names)
         {
             lock (_stateLock)
             {
                 if (_run != null) throw new InvalidOperationException("Сначала закройте тестирование.");
-                _access = new HashSet<string>(names);
+                var requested = new HashSet<string>(names);
+                foreach (string name in requested)
+                    CheckDistribution(name, Library.Read(name));
+                _access = requested;
                 SettingsChanged?.Invoke();
             }
         }
@@ -57,6 +70,7 @@ namespace SkillCheckerServer
                 if (_run != null || _access?.Count > 0) throw new InvalidOperationException("Сначала закройте предыдущий доступ.");
                 if (!Library.Exists(options.Test)) throw new InvalidOperationException("Выберите непустой тест.");
                 var questions = Library.Read(options.Test);
+                CheckDistribution(options.Test, questions);
                 _run = new TestingSession(options, DateTimeOffset.UtcNow, Monitor.IsOnline);
                 _savedCount = -1;
                 _runQuestions = questions;
