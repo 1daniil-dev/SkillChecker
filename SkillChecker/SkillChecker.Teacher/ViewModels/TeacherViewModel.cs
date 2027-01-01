@@ -976,7 +976,8 @@ namespace SkillChecker.Teacher.ViewModels
                         } while (Library.Exists(name));
                     }
                 }
-                var defaults = document.ResolveSettings(Library.Exists(name) ? GetTestSettingsFor(name) ?? new TestSettings() : null);
+                TestSettings? defaults = document.ResolveSettings(Library.Exists(name) ? GetTestSettingsFor(name) ?? new TestSettings() : null);
+                if (!Views.TestSizeNotice.Confirm(Library, Allowed, document.Questions, ref name, ref defaults)) return;
                 Library.Save(name, document.Questions, defaults);
 
                 LoadTests();

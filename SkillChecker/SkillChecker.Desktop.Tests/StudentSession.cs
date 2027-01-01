@@ -100,6 +100,16 @@ namespace SkillChecker.Desktop.Tests
             } while (Server.Lesson.Code == previous);
         }
 
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_port")]
+        private static extern ref int Port(ProtocolClient client);
+
+        public void ResumeListener()
+        {
+            // ОС может назначить новый порт. Сервер и начатая попытка остаются прежними.
+            Server.Start(new X509Certificate2(_certificate));
+            Port(Client(Service(Student))!) = Server.Port;
+        }
+
         public void RestartWithoutCode(int port)
         {
             Server = new Server(port, _root, IPAddress.Loopback);

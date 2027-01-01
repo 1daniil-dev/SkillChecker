@@ -49,14 +49,14 @@ namespace SkillChecker.Tests
             using var client = Connect();
             var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
             await RegisterAsync(client, student);
-            await client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
+            var content = await IndependentAsync(client);
             _server.OpenAccess(Array.Empty<string>());
             _server.CreateRoom(new RunOptions(TestName, "ИС-2", 15));
             var status = _server.GetShutdownStatus()!;
             Assert.Equal("ИС-2", status.Room!.Group);
             Assert.Equal(1, status.IndependentAttempts);
             Assert.Equal(0, status.OpenTests);
-            Assert.Equal(100, (await SubmitAsync(client, CorrectWork(student, null))).Score);
+            Assert.Equal(100, (await SubmitAsync(client, CorrectWork(student, null) with { AttemptId = content.AttemptId })).Score);
             Assert.Equal(0, _server.GetShutdownStatus()!.IndependentAttempts);
         }
     }

@@ -4,6 +4,9 @@ using System.Threading.Channels;
 
 namespace SkillChecker.Common.Protocol
 {
+    internal sealed class IncompatibleProtocolException()
+        : ProtocolException("Версии протокола различаются. Обновите оба приложения.");
+
     public sealed class ProtocolClient : IDisposable
     {
         private readonly string? _code;
@@ -14,6 +17,7 @@ namespace SkillChecker.Common.Protocol
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
         private TcpClient? _socket;
         private SslStream? _stream;
+        private ProtocolChannel? _channel;
         private ChannelReader<ProtocolMessage>? _responses;
         private bool _monitoring;
         private volatile StudentProgress? _progress;
@@ -36,8 +40,8 @@ namespace SkillChecker.Common.Protocol
         public async Task<T> RequestAsync<T>(string type, object payload, string expected, CancellationToken token = default)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(15));
             await _gate.WaitAsync(timeout.Token).ConfigureAwait(false);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
             try
             {
                 if (_responses?.Completion.IsCompleted == true) Disconnect();
@@ -49,7 +53,8 @@ namespace SkillChecker.Common.Protocol
                     await AuthenticateAsync(_stream, timeout.Token).ConfigureAwait(false);
                     var responses = Channel.CreateBounded<ProtocolMessage>(1);
                     _responses = responses.Reader;
-                    _ = ReceiveAsync(_stream, responses.Writer);
+                    _channel = new ProtocolChannel(_stream, false);
+                    _ = ReceiveAsync(_stream, _channel, responses.Writer);
                     if (type != ProtocolMessage.Ping && _progress is StudentProgress current)
                         await ExchangeAsync<bool>(ProtocolMessage.Ping, current, ProtocolMessage.Ping, timeout.Token).ConfigureAwait(false);
                     if (!_monitoring)
@@ -58,6 +63,8 @@ namespace SkillChecker.Common.Protocol
                         _ = MonitorAsync();
                     }
                 }
+                if (type != ProtocolMessage.Ping)
+                    timeout.CancelAfter(TransferBudget.RequestTimeout);
                 T result = await ExchangeAsync<T>(type, payload, expected, timeout.Token).ConfigureAwait(false);
                 SetStatus("");
                 return result;
@@ -85,6 +92,8 @@ namespace SkillChecker.Common.Protocol
                 with { Ticket = _ticket };
             await hello.SendAsync(stream, token).ConfigureAwait(false);
             var reply = await ProtocolMessage.ReadAsync(stream, token).ConfigureAwait(false);
+            if (reply.Version != ProtocolMessage.CurrentVersion)
+                throw new IncompatibleProtocolException();
             if (_ticket != null && reply.Type == ProtocolMessage.Resumed)
             {
                 if (!reply.Response<bool>(hello, ProtocolMessage.Resumed))
@@ -104,13 +113,13 @@ namespace SkillChecker.Common.Protocol
             _ticket = null;
         }
 
-        private async Task ReceiveAsync(SslStream stream, ChannelWriter<ProtocolMessage> responses)
+        private async Task ReceiveAsync(SslStream stream, ProtocolChannel channel, ChannelWriter<ProtocolMessage> responses)
         {
             try
             {
                 while (!_stop.IsCancellationRequested)
                 {
-                    var message = await ProtocolMessage.ReadAsync(stream, _stop.Token).ConfigureAwait(false);
+                    var message = await channel.ReadAsync(_stop.Token).ConfigureAwait(false);
                     if (message.Type == ProtocolMessage.SettingsChanged && message.Version == ProtocolMessage.CurrentVersion)
                     {
                         if (stream == _stream) SettingsChanged?.Invoke();
@@ -130,7 +139,7 @@ namespace SkillChecker.Common.Protocol
         private async Task<T> ExchangeAsync<T>(string type, object payload, string expected, CancellationToken token)
         {
             ProtocolMessage request = ProtocolMessage.Request(type, payload);
-            await request.SendAsync(_stream!, token).ConfigureAwait(false);
+            await _channel!.SendAsync(request, token).ConfigureAwait(false);
             ProtocolMessage reply;
             try
             {
@@ -167,6 +176,11 @@ namespace SkillChecker.Common.Protocol
                 {
                     return;
                 }
+                catch (IncompatibleProtocolException ex)
+                {
+                    SetStatus(ex.Message);
+                    return;
+                }
                 catch (CertificateMismatchException)
                 {
                     SetStatus("Сертификат изменился. Подключение заблокировано.");
@@ -183,6 +197,7 @@ namespace SkillChecker.Common.Protocol
         {
             var stream = _stream;
             _stream = null;
+            _channel = null;
             _responses = null;
             stream?.Dispose();
             _socket?.Dispose();

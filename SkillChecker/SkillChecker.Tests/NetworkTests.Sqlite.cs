@@ -29,7 +29,8 @@ namespace SkillChecker.Tests
             await QuestionsAsync(second, run);
             var attempt = new SubmissionAttempt(Guid.NewGuid(), CorrectWork(student, run));
             await SendAttemptAsync(first, attempt);
-            await SendAttemptAsync(second, new SubmissionAttempt(Guid.NewGuid(), CorrectWork(other, run)));
+            var secondAttempt = new SubmissionAttempt(Guid.NewGuid(), CorrectWork(other, run));
+            await SendAttemptAsync(second, secondAttempt);
             _server.UpdateRoom((room, now) => room.Finish(now));
             _server.CloseRoom();
 
@@ -43,14 +44,17 @@ namespace SkillChecker.Tests
             db.Database.ExecuteSqlRaw("CREATE TRIGGER fail BEFORE DELETE ON Results BEGIN SELECT RAISE(ABORT, 'fail'); END");
             Assert.Throws<SqliteException>(Delete);
             Assert.Equal(2, _server.Works.List().Count);
-            Assert.NotNull((await SessionAsync(first, run)).Review);
-            Assert.NotNull((await SessionAsync(second, run)).Review);
+            Assert.NotNull(await ReviewAsync(first, attempt.Id));
+            Assert.NotNull(await ReviewAsync(second, secondAttempt.Id));
 
             db.Database.ExecuteSqlRaw("DROP TRIGGER fail");
             Delete();
             Assert.Equal(clearHistory ? 0 : 1, _server.Works.List().Count);
-            Assert.Null((await SessionAsync(first, run)).Review);
-            Assert.Equal(clearHistory, (await SessionAsync(second, run)).Review == null);
+            await Assert.ThrowsAsync<ServerReplyException>(() => ReviewAsync(first, attempt.Id));
+            if (clearHistory)
+                await Assert.ThrowsAsync<ServerReplyException>(() => ReviewAsync(second, secondAttempt.Id));
+            else
+                Assert.NotNull(await ReviewAsync(second, secondAttempt.Id));
             await Assert.ThrowsAsync<ServerReplyException>(() => SendAttemptAsync(first, attempt));
         }
 
@@ -74,7 +78,7 @@ namespace SkillChecker.Tests
             Assert.Throws<InvalidOperationException>(() => _server.DeleteRun(id, 0));
             Assert.Equal("Один | вариант", _server.Works.Find(attempt.Id)!.Answers[0].QuestionText);
             _server.DeleteRun(id, 1);
-            Assert.Null((await SessionAsync(client, id)).Review);
+            await Assert.ThrowsAsync<ServerReplyException>(() => ReviewAsync(client, attempt.Id));
             Assert.Empty(_server.Runs.All());
             Assert.Empty(_server.Works.List());
             await Assert.ThrowsAsync<ServerReplyException>(() => SendAttemptAsync(client, attempt));
@@ -88,10 +92,10 @@ namespace SkillChecker.Tests
             using var client = Connect();
             var student = new StudentProgress(Guid.NewGuid(), "Анна", "ИС");
             await RegisterAsync(client, student);
-            await client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
+            var content = await IndependentAsync(client);
             var replacement = TestDocument.Parse("""[{"Text":"Новый вопрос","Options":["А","Б"],"CorrectAnswerIndex":0}]""");
             _server.Library.Save(TestName, replacement.Questions, replacement.ResolveSettings(null));
-            var attempt = new SubmissionAttempt(Guid.NewGuid(), CorrectWork(student, null));
+            var attempt = new SubmissionAttempt(Guid.NewGuid(), CorrectWork(student, null) with { AttemptId = content.AttemptId });
             Assert.Equal(100, (await SendAttemptAsync(client, attempt)).Score);
             _server.Stop();
             var next = new Server(0, _folder, IPAddress.Loopback);

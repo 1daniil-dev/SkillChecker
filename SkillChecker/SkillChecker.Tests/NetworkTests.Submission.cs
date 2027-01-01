@@ -10,7 +10,7 @@ namespace SkillChecker.Tests
                 new() { new() { 1 }, new() { 0, 2 }, new() }, new() { "", "", Text }, id);
 
         private static Task<Grade> SubmitAsync(ProtocolClient client, Submission work) =>
-            client.RequestAsync<Grade>(Commands.SubmitAnswers, work, Commands.Result);
+            SendAttemptAsync(client, new SubmissionAttempt(Guid.NewGuid(), work));
 
         [Fact]
         public async Task RejectedSubmissionsLeaveAttemptAndStorageIntact()
@@ -72,17 +72,18 @@ namespace SkillChecker.Tests
             work.Answers[0].Clear();
             work.Answers[1].Reverse();
             work.TextAnswers[2] = "   ";
-            var grade = await SubmitAsync(client, work);
+            var attempt = new SubmissionAttempt(Guid.NewGuid(), work);
+            var grade = await SendAttemptAsync(client, attempt);
             Assert.Equal(33.3, grade.Score);
             Assert.Equal(1, grade.CorrectAnswers);
             Assert.Equal(immediate ? 3 : 0, grade.Answers.Count);
             var live = await SessionAsync(client, id);
             Assert.Equal(immediate, live.State!.CanReview);
-            Assert.Equal(immediate, live.Review != null);
+            if (!immediate) await Assert.ThrowsAsync<ServerReplyException>(() => ReviewAsync(client, attempt.Id));
             Assert.Equal(1, Assert.Single(_server.Monitor.Snapshot()).Progress.Answered);
 
             _server.UpdateRoom((run, now) => run.Finish(now));
-            var review = (await SessionAsync(client, id)).Review!;
+            var review = await ReviewAsync(client, attempt.Id);
             Assert.Collection(review.Answers,
                 first => Assert.False(first.IsCorrect),
                 second => Assert.True(second.IsCorrect),
@@ -99,7 +100,7 @@ namespace SkillChecker.Tests
             var work = new Submission(student.StudentName, student.Group, TestName,
                 new() { new(), new(), new() }, new() { "", "", "" });
             await Assert.ThrowsAsync<ServerReplyException>(() => SubmitAsync(client, work));
-            await client.RequestAsync<TestContent>(Commands.GetTest, TestName, Commands.TestData);
+            work = work with { AttemptId = (await IndependentAsync(client)).AttemptId };
             var grade = await SubmitAsync(client, work);
 
             Assert.Equal(0, grade.Score);

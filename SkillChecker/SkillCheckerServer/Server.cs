@@ -25,6 +25,9 @@ namespace SkillCheckerServer
         public WorkStore Works { get; }
         public RunStore Runs { get; }
         public string DbPath { get; }
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<long, Guid> _incoming = new();
+
+        private readonly SemaphoreSlim _deliveries = new(4, 4);
         private readonly object _stateLock = new object();
 
         public event Action<TestResult, Guid>? ResultSubmitted;
@@ -64,6 +67,18 @@ namespace SkillCheckerServer
                 certificate.Dispose();
                 throw;
             }
+        }
+
+        private sealed class Delivery(SemaphoreSlim queue) : IDisposable
+        {
+            public void Dispose() => queue.Release();
+        }
+
+        private async Task<Delivery> ReserveDeliveryAsync(CancellationToken token)
+        {
+            if (!await _deliveries.WaitAsync(TimeSpan.FromSeconds(8), token).ConfigureAwait(false))
+                throw new TimeoutException("Очередь выдачи занята.");
+            return new Delivery(_deliveries);
         }
 
         public void Stop()
@@ -118,23 +133,33 @@ namespace SkillCheckerServer
                     AllowTlsResume = false
                 }, timeout.Token).ConfigureAwait(false);
                 bool ready = false;
+                var channel = new ProtocolChannel(tls, true)
+                {
+                    CanSubmit = () => Monitor.Find(connection, session) != null,
+                    OnActivity = () => Monitor.Touch(connection, session),
+                    OnSubmission = () => _incoming[connection] = session
+                };
+
+                Task Send(ProtocolMessage message) => ready
+                    ? channel.SendAsync(message, timeout.Token) : message.SendAsync(tls, timeout.Token);
                 Task<bool> changed = changes.Reader.WaitToReadAsync(token).AsTask();
                 while (!token.IsCancellationRequested)
                 {
-                    timeout.CancelAfter(TimeSpan.FromSeconds(ready ? 35 : 10));
-                    Task<ProtocolMessage> read = ProtocolMessage.ReadAsync(tls, timeout.Token);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(ready ? 90 : 10));
+                    var read = ready ? channel.ReadAsync(timeout.Token)
+                        : ProtocolMessage.ReadAsync(tls, timeout.Token);
                     while (ready && await Task.WhenAny(read, changed).ConfigureAwait(false) == changed)
                     {
                         await changed.ConfigureAwait(false);
                         changes.Reader.TryRead(out _);
-                        await ProtocolMessage.Request(ProtocolMessage.SettingsChanged, true).SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                        await Send(ProtocolMessage.Request(ProtocolMessage.SettingsChanged, true)).ConfigureAwait(false);
                         changed = changes.Reader.WaitToReadAsync(token).AsTask();
                     }
                     var request = await read.ConfigureAwait(false);
-                    timeout.CancelAfter(TimeSpan.FromSeconds(15));
+                    timeout.CancelAfter(TimeSpan.FromSeconds(ready ? 90 : 15));
                     if (request.Version != ProtocolMessage.CurrentVersion || (!ready && request.Type != ProtocolMessage.Hello))
                     {
-                        await request.Error("Обновите клиент SkillChecker до протокола v2.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                        await request.Error("Обновите клиент SkillChecker до протокола v3.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
                         return;
                     }
                     if (!ready)
@@ -145,6 +170,9 @@ namespace SkillCheckerServer
                             ((IPEndPoint)client.Client.RemoteEndPoint!).Address, CertificateFingerprint, timeout.Token).ConfigureAwait(false))
                             return;
                     }
+                    // Ограничиваем и подготовку JSON до записи в сеть, не задерживая приём работ.
+                    using var delivery = request.Type is Commands.GetTest or Commands.GetReview or Commands.GetTests
+                        ? await ReserveDeliveryAsync(timeout.Token).ConfigureAwait(false) : null;
                     ProtocolMessage response;
                     try
                     {
@@ -159,14 +187,14 @@ namespace SkillCheckerServer
                             if ((session != Guid.Empty && session != progress.SessionId) ||
                                 !Monitor.Update(connection, progress, out var issued))
                             {
-                                await request.Error("Некорректные данные мониторинга.").SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                                await Send(request.Error("Некорректные данные мониторинга.")).ConfigureAwait(false);
                                 return;
                             }
                             session = progress.SessionId;
                             response = request.Reply(ProtocolMessage.Ping, true) with { Ticket = issued };
                         }
                         else
-                            response = ProcessCommand(request, connection, session);
+                            response = ProcessCommand(request, connection, session, channel.ReceivedAt);
                     }
                     catch (JsonException)
                     {
@@ -177,7 +205,11 @@ namespace SkillCheckerServer
                         Log("Ошибка обработки запроса: " + ex.Message);
                         response = request.Error("Сервер не смог обработать запрос.");
                     }
-                    await response.SendAsync(tls, timeout.Token).ConfigureAwait(false);
+                    finally
+                    {
+                        _incoming.TryRemove(connection, out _);
+                    }
+                    await Send(response).ConfigureAwait(false);
                     if (!ready) SettingsChanged += Notify;
                     ready = true;
                 }
@@ -189,6 +221,7 @@ namespace SkillCheckerServer
             }
             finally
             {
+                _incoming.TryRemove(connection, out _);
                 if (session != Guid.Empty) Monitor.Disconnect(connection, session);
                 SettingsChanged -= Notify;
                 changes.Writer.TryComplete();

@@ -41,11 +41,8 @@ namespace SkillChecker.ViewModels
                 _run = state;
                 if (_awaitReview)
                 {
-                    if (reply.Review != null)
-                    {
-                        DisplayGrade(reply.Review, false);
-                        EndConnection();
-                    }
+                    if (_reviewReceipt != null && state.CanReview)
+                        await LoadReviewAsync(_reviewReceipt);
                     return;
                 }
                 if (AppState is AppState.Testing or AppState.Review)
@@ -80,6 +77,7 @@ namespace SkillChecker.ViewModels
                 if (id != _session || Busy || SubmissionPending || !IsConnected) return;
                 if (_awaitReview)
                 {
+                    _reviewReceipt = null;
                     _awaitReview = false;
                     ResultCorrect = "Работа принята. Разбор больше недоступен.";
                     EndConnection();

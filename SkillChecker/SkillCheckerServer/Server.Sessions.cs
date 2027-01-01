@@ -15,7 +15,6 @@ namespace SkillCheckerServer
         private List<Question> _runQuestions = new();
         private int? RunVersionId => (_runQuestions as VersionQuestions)?.VersionId;
         private readonly Dictionary<Guid, RoomMember> _members = new();
-        private readonly Dictionary<Guid, Grade> _grades = new();
         private sealed record PendingReview(Guid SubmissionId, DateTimeOffset Until, SessionReply Reply);
         private readonly Dictionary<Guid, PendingReview> _reviews = new();
         private HashSet<string>? _access;
@@ -40,12 +39,25 @@ namespace SkillCheckerServer
             _savedMinutes = _run.Options.Minutes;
         }
 
+        private readonly HashSet<int> _checkedVersions = new();
+
+        private void CheckDistribution(string name, VersionQuestions questions)
+        {
+            if (_checkedVersions.Contains(questions.VersionId)) return;
+            if (TestTransferSize.Warning(name, questions) is string warning)
+                throw new InvalidOperationException(warning);
+            _checkedVersions.Add(questions.VersionId);
+        }
+
         public void OpenAccess(IEnumerable<string> names)
         {
             lock (_stateLock)
             {
                 if (_run != null) throw new InvalidOperationException("Сначала закройте тестирование.");
-                _access = new HashSet<string>(names);
+                var requested = new HashSet<string>(names);
+                foreach (string name in requested)
+                    CheckDistribution(name, Library.Read(name));
+                _access = requested;
                 SettingsChanged?.Invoke();
             }
         }
@@ -57,6 +69,7 @@ namespace SkillCheckerServer
                 if (_run != null || _access?.Count > 0) throw new InvalidOperationException("Сначала закройте предыдущий доступ.");
                 if (!Library.Exists(options.Test)) throw new InvalidOperationException("Выберите непустой тест.");
                 var questions = Library.Read(options.Test);
+                CheckDistribution(options.Test, questions);
                 _run = new TestingSession(options, DateTimeOffset.UtcNow, Monitor.IsOnline);
                 _savedCount = -1;
                 _runQuestions = questions;
@@ -83,7 +96,7 @@ namespace SkillCheckerServer
             {
                 var now = DateTimeOffset.UtcNow;
                 var room = _run;
-                if (room?.Stage == RunStage.Finished && !room.Members.Any(id => room.CanSubmit(id, now)))
+                if (room?.Stage == RunStage.Finished && !room.Members.Any(id => room.CanSubmit(id, now) || _incoming.Values.Contains(id)))
                     room = null;
 
                 int open = _access?.Count ?? 0;
@@ -92,7 +105,7 @@ namespace SkillCheckerServer
                 int attempts = _independent.Count;
                 if (room == null && open == 0 && attempts == 0) return null;
                 return new ShutdownStatus(room?.Options, room?.Stage, room?.Members.Count() ?? 0,
-                    room?.Members.Count(_grades.ContainsKey) ?? 0, open, attempts);
+                    room?.Members.Count(id => _members[id].SubmissionId.HasValue) ?? 0, open, attempts);
             }
         }
 
@@ -103,6 +116,7 @@ namespace SkillCheckerServer
                 if (_members.Values.Any(member => member.SubmissionId == submissionId))
                     throw new InvalidOperationException("Перед удалением работы закройте текущее тестирование.");
                 Works.Delete(submissionId);
+                _grants.Remove(submissionId);
                 foreach (var review in _reviews)
                     if (review.Value.SubmissionId == submissionId) _reviews.Remove(review.Key);
             }
@@ -115,6 +129,7 @@ namespace SkillCheckerServer
                 if (_run != null || _access?.Count > 0)
                     throw new InvalidOperationException("Сначала закройте текущее тестирование или самостоятельный доступ.");
                 Works.Clear();
+                _grants.Clear();
                 _reviews.Clear();
             }
         }
@@ -129,6 +144,8 @@ namespace SkillCheckerServer
                     throw new InvalidOperationException("Число работ изменилось. Обновите результаты и повторите удаление.");
                 if (_run != null) CloseRoom();
                 Works.DeleteRun(id);
+                foreach (var grant in _grants)
+                    if (grant.Value.Run == id) _grants.Remove(grant.Key);
                 foreach (var review in _reviews.Where(pair => pair.Value.Reply.State?.Id == id).ToList())
                     _reviews.Remove(review.Key);
             }
@@ -142,7 +159,7 @@ namespace SkillCheckerServer
                 if (_run?.Stage == RunStage.Finished)
                 {
                     var now = DateTimeOffset.UtcNow;
-                    if (_run.Members.Any(id => _run.CanSubmit(id, now)))
+                    if (_run.Members.Any(id => _run.CanSubmit(id, now) || _incoming.Values.Contains(id)))
                         throw new InvalidOperationException("Сервер принимает последние работы. Подождите до 10 секунд.");
                     SaveRoster();
                     foreach (var item in _reviews)
@@ -150,12 +167,13 @@ namespace SkillCheckerServer
                     foreach (var member in _members.Values)
                     {
                         if (member.SubmissionId is not Guid submissionId) continue;
-                        var reply = new SessionReply(StateFor(_run, member.Id, now), _grades[member.Id]);
+                        if (_grants.TryGetValue(submissionId, out var grant))
+                            _grants[submissionId] = grant with { Until = now.AddMinutes(10) };
+                        var reply = new SessionReply(StateFor(_run, member.Id, now));
                         _reviews[member.Id] = new PendingReview(submissionId, now.AddMinutes(10), reply);
                     }
                 }
                 _members.Clear();
-                _grades.Clear();
                 _run = null;
                 _access = new HashSet<string>();
                 SettingsChanged?.Invoke();
@@ -206,8 +224,7 @@ namespace SkillCheckerServer
                 _run.Remove(id);
                 return request.Reply(RunState.Leave, true);
             }
-            _grades.TryGetValue(id, out var grade);
-            return request.Reply(RunState.Command, new SessionReply(StateFor(_run, id, now), _run.CanReview ? grade : null));
+            return request.Reply(RunState.Command, new SessionReply(StateFor(_run, id, now)));
         }
 
         private ProtocolMessage SessionQuestions(ProtocolMessage request, long connection, Guid id)
@@ -216,13 +233,13 @@ namespace SkillCheckerServer
             var now = DateTimeOffset.UtcNow;
             _run?.Advance(now);
             if (_run == null || _run.Id != test.Id || _run.Options.Test != test.Name ||
-                Monitor.Find(connection, id) == null || _grades.ContainsKey(id) ||
+                Monitor.Find(connection, id) == null || !_members.TryGetValue(id, out var member) || member.SubmissionId.HasValue ||
                 _run.Stage != RunStage.Running || _run.Remaining(id, now) is not > 0)
                 return request.Error("Тестирование недоступно.");
             var views = new List<QuestionView>();
             foreach (var q in _runQuestions)
                 views.Add(new QuestionView { Text = q.Text, Type = q.Type, Options = q.Options });
-            return request.Reply(Commands.TestData, new TestContent(views, null, _run.Options.Minutes, SupportsSubmissionRecovery: true));
+            return request.Reply(Commands.TestData, new TestContent(views, null, _run.Options.Minutes));
         }
     }
 }

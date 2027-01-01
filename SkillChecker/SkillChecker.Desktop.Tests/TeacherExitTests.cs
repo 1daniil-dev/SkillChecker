@@ -50,6 +50,7 @@ namespace SkillChecker.Desktop.Tests
         {
             using var session = new StudentSession();
             var server = session.Server;
+            server.Library.Save("История", server.Library.Read(StudentSession.TestName));
             server.OpenAccess(new[] { StudentSession.TestName, "История" });
             ExitDialog.Check(() => Assert.False(ServerExitDialog.Confirm(server.GetShutdownStatus)), null,
                 "Закрыть сервер", dialog =>
@@ -102,7 +103,8 @@ namespace SkillChecker.Desktop.Tests
                     new SessionTest(id, StudentSession.TestName), ProtocolCommands.TestData);
             var work = new Submission("Анна", "ИС", StudentSession.TestName,
                 new() { new() { 1 }, new() { 0, 2 }, new() }, new() { "", "", "Рим" }, id);
-            await first.RequestAsync<Grade>(ProtocolCommands.SubmitAnswers, work, ProtocolCommands.Result);
+            await first.RequestAsync<SubmissionReceipt>(ProtocolCommands.SubmitOnce,
+                new SubmissionAttempt(Guid.NewGuid(), work), ProtocolCommands.Result);
             return work;
         }
 
@@ -116,8 +118,8 @@ namespace SkillChecker.Desktop.Tests
             var work = await StartWithOneSubmissionAsync(server, first, second);
             ExitDialog.Check(() => Assert.False(ServerExitDialog.Confirm(server.GetShutdownStatus)), false,
                 "Закрыть сервер", dialog => Assert.Equal(1, Count(dialog, "Сдали работу")));
-            await second.RequestAsync<Grade>(ProtocolCommands.SubmitAnswers,
-                work with { StudentName = "Иван" }, ProtocolCommands.Result);
+            await second.RequestAsync<SubmissionReceipt>(ProtocolCommands.SubmitOnce,
+                new SubmissionAttempt(Guid.NewGuid(), work with { StudentName = "Иван" }), ProtocolCommands.Result);
             ExitDialog.Check(() => Assert.False(ServerExitDialog.Confirm(server.GetShutdownStatus)), null,
                 "Закрыть сервер", dialog =>
                 {

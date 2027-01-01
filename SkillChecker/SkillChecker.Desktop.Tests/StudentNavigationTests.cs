@@ -11,6 +11,28 @@ namespace SkillChecker.Desktop.Tests
         public StudentNavigationTests(WpfThread wpf) => _wpf = wpf;
 
         [Fact]
+        public Task RejectedPastePreservesTheLastValidAnswer() => _wpf.RunAsync(async () =>
+        {
+            using var session = new StudentSession();
+            await session.StartAsync();
+            var student = session.Student;
+            student.NextQuestionCommand.Execute(null);
+            student.NextQuestionCommand.Execute(null);
+            student.CurrentTextAnswer = "Рим";
+            student.CurrentTextAnswer = new string('я', 8_000_000);
+            Assert.Equal("Рим", student.CurrentTextAnswer);
+            Assert.Contains("предыдущий ответ", student.AnswerWarning);
+            student.PrevQuestionCommand.Execute(null);
+            Assert.Empty(student.AnswerWarning);
+            student.NextQuestionCommand.Execute(null);
+            Assert.Equal("Рим", student.CurrentTextAnswer);
+            student.CurrentTextAnswer = new string('я', 7_500_000);
+            Assert.Contains("осталось", student.AnswerWarning);
+            student.CurrentTextAnswer = "Roma";
+            Assert.Empty(student.AnswerWarning);
+        });
+
+        [Fact]
         public Task BackAndNextRestoreSelectionsAndFlags() => _wpf.RunAsync(async () =>
         {
             using var session = new StudentSession();

@@ -79,6 +79,33 @@ namespace SkillChecker.Desktop.Tests
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
+        public Task SeparateReviewKeepsConfirmedScore(bool immediate) => _wpf.RunAsync(async () =>
+        {
+            using var session = new StudentSession();
+            var student = session.Student;
+            await JoinAsync(session, new RunOptions(StudentSession.TestName, "ИС", 15, ImmediateReview: immediate));
+            await StartAsync(session);
+            student.ToggleOptionCommand.Execute(1);
+            student.ReviewCommand.Execute(null);
+            student.SubmitCommand.Execute(null);
+            await session.UntilAsync(() => student.AppState == AppState.Result && !student.Busy);
+            Assert.False(student.SubmissionPending);
+            Assert.EndsWith("%", student.ResultScore);
+            var score = student.ResultScore;
+            if (!immediate)
+            {
+                Assert.Empty(student.ResultItems);
+                session.Server.UpdateRoom((room, now) => room.Finish(now));
+            }
+            await session.UntilAsync(() => student.ResultItems.Count == 3);
+            Assert.Equal(score, student.ResultScore);
+            using var db = new StorageContext(session.Server.DbPath);
+            Assert.Single(db.Results);
+        });
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
         public Task TeacherFinishSubmitsExactlyOnceAndKeepsCurrentAnswer(bool review) => _wpf.RunAsync(async () =>
         {
             using var session = new StudentSession();
