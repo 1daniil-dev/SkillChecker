@@ -338,7 +338,14 @@ namespace SkillChecker.ViewModels
         public string CurrentTextAnswer
         {
             get => _currentTextAnswer;
-            set { _currentTextAnswer = value; OnPropertyChanged(); }
+            set
+            {
+                if (AcceptText(value))
+                    _currentTextAnswer = value;
+                else
+                    Dispatcher.CurrentDispatcher.BeginInvoke(() => OnPropertyChanged(nameof(CurrentTextAnswer)));
+                OnPropertyChanged();
+            }
         }
 
         public List<int> CurrentMultipleSelected

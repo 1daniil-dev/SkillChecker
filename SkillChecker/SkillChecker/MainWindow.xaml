@@ -409,6 +409,18 @@
                             <StackPanel>
                                 <TextBlock Text="{Binding QuestionText}" TextWrapping="Wrap" FontSize="28" FontWeight="SemiBold"/>
                                 <TextBlock Text="{Binding QuestionTypeHint}" TextWrapping="Wrap" FontSize="18" Margin="0,6,0,18" Foreground="{DynamicResource Muted}"/>
+                                <TextBlock Text="{Binding AnswerWarning}" TextWrapping="Wrap" FontSize="16"
+                                           Foreground="{DynamicResource Ink}" AutomationProperties.LiveSetting="Assertive">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding AnswerWarning}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <TextBox Text="{Binding CurrentTextAnswer, UpdateSourceTrigger=PropertyChanged}" FontSize="18"
                                          Padding="12" TextWrapping="Wrap" AutomationProperties.Name="Ваш ответ">
                                     <TextBox.Style>

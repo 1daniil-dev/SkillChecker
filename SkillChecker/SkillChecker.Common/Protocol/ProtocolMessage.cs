@@ -65,6 +65,22 @@ namespace SkillChecker.Common.Protocol
             return Body<T>();
         }
 
+        public static int TextBytes(string value)
+        {
+            // Кавычки пустой строки уже учтены в заготовке работы.
+            int bytes = 0;
+            ReadOnlySpan<char> rest = value;
+            while (!rest.IsEmpty)
+            {
+                int count = Math.Min(8192, rest.Length);
+                if (count < rest.Length && char.IsHighSurrogate(rest[count - 1])) count--;
+                bytes += JsonEncodedText.Encode(rest[..count], Options.Encoder).EncodedUtf8Bytes.Length;
+                if (bytes > MessageLimits.MaxMessageBytes) break;
+                rest = rest[count..];
+            }
+            return bytes;
+        }
+
         public byte[] ToUtf8() => JsonSerializer.SerializeToUtf8Bytes(this, Options);
 
         public static ProtocolMessage FromUtf8(ReadOnlySpan<byte> json)

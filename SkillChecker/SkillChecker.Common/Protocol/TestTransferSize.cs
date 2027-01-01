@@ -21,13 +21,25 @@ namespace SkillChecker.Common.Protocol
             warning = Check(name, "разбор работы", Commands.Review, new Grade(99.99999999999999, answers.Count, answers));
             if (warning != null) return warning;
 
+            return Check(name, "отправка выбранных вариантов", Commands.SubmitOnce,
+                AnswerTemplate(name, questions, new string('\u0001', 256), new string('\u0001', 128)));
+        }
+
+        public static int TextCapacity(string name, List<Question> questions, string student, string group)
+        {
+            var template = AnswerTemplate(name, questions, student, group);
+            return MessageLimits.MaxMessageBytes - ProtocolMessage.Request(Commands.SubmitOnce, template).ToUtf8().Length;
+        }
+
+        private static SubmissionAttempt AnswerTemplate(string name, List<Question> questions, string student, string group)
+        {
+            // Резервируем место для выбора вариантов даже при заполнении текста первым.
             var indices = questions.ConvertAll(q => q.Type == QuestionTypes.Multiple
                 ? Enumerable.Range(0, q.Options.Count).ToList()
                 : q.Type == QuestionTypes.Text ? new List<int>() : [q.Options.Count - 1]);
-            // По 6 байт на символ в максимально длинных имени и группе с JSON-экранированием.
-            var work = new Submission(new string('\u0001', 256), new string('\u0001', 128), name,
+            var work = new Submission(student, group, name,
                 indices, Enumerable.Repeat("", questions.Count).ToList()) { AttemptId = Guid.Empty };
-            return Check(name, "отправка выбранных вариантов", Commands.SubmitOnce, new SubmissionAttempt(Guid.Empty, work));
+            return new SubmissionAttempt(Guid.Empty, work);
         }
 
         private static string? Check(string name, string part, string command, object payload)

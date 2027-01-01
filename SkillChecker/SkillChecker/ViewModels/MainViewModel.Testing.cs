@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using SkillChecker.Common.Models;
+using SkillChecker.Common.Protocol;
 using SkillChecker.Models;
 using SkillChecker.Services;
 
@@ -33,6 +34,8 @@ namespace SkillChecker.ViewModels
 
                 _attemptId = testResult.AttemptId;
                 _questions = testResult.Questions;
+                _textCapacity = TestTransferSize.TextCapacity(testName, _questions, StudentName, StudentGroup);
+                _savedBytes = 0;
                 _selectedAnswers = new List<List<int>>();
                 _textAnswers = new List<string>();
                 for (int i = 0; i < _questions.Count; i++)
@@ -99,6 +102,29 @@ namespace SkillChecker.ViewModels
             ShowResult(true);
         }
 
+        private int _textCapacity;
+        private int _savedBytes;
+        private int _otherBytes;
+        public string AnswerWarning { get; private set; } = "";
+
+        private bool AcceptText(string value)
+        {
+            int room = _textCapacity - _otherBytes;
+            // Для коротких ответов достаточно верхней границы в 6 байт на символ.
+            int remaining = room - 6L * value.Length > MessageLimits.MaxMessageBytes / 10
+                ? room : room - ProtocolMessage.TextBytes(value);
+            string warning = !_isCurrentText ? "" : remaining < 0
+                ? "Текст не помещается в работу. Сохранён предыдущий ответ. Сократите текст и повторите ввод."
+                : remaining <= MessageLimits.MaxMessageBytes / 10
+                    ? $"Для всех текстовых ответов осталось {remaining:N0} байт из {_textCapacity:N0}." : "";
+            if (warning != AnswerWarning)
+            {
+                AnswerWarning = warning;
+                OnPropertyChanged(nameof(AnswerWarning));
+            }
+            return !_isCurrentText || remaining >= 0;
+        }
+
         private void SaveCurrentAnswer()
         {
             if (_currentQuestionIndex >= 0 && _currentQuestionIndex < _selectedAnswers.Count)
@@ -106,6 +132,7 @@ namespace SkillChecker.ViewModels
                 if (_isCurrentText)
                 {
                     string trimmed = _currentTextAnswer == null ? "" : _currentTextAnswer.Trim();
+                    _savedBytes = _otherBytes + ProtocolMessage.TextBytes(trimmed);
                     _textAnswers[_currentQuestionIndex] = trimmed;
                     _selectedAnswers[_currentQuestionIndex] = new List<int>();
                 }
@@ -251,6 +278,8 @@ namespace SkillChecker.ViewModels
 
             List<int> savedAnswers = _selectedAnswers[index];
             string savedText = index < _textAnswers.Count ? _textAnswers[index] : "";
+            _otherBytes = _savedBytes - ProtocolMessage.TextBytes(savedText);
+            if (!_isCurrentText) CurrentTextAnswer = "";
 
             if (_isCurrentText)
             {
