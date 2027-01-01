@@ -1,4 +1,6 @@
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Windows.Threading;
 using System.Windows;
 using SkillChecker.Data;
 using SkillChecker.ViewModels;
@@ -132,6 +134,49 @@ namespace SkillChecker.Desktop.Tests
             Assert.True(student.ResultItems[2].IsCorrect);
             using var db = new StorageContext(session.Server.DbPath);
             Assert.Equal(1, Assert.Single(db.Results).CorrectAnswers);
+        });
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_progressTimer")]
+        private static extern ref DispatcherTimer ProgressTimer(MainViewModel student);
+
+        [Theory]
+        [InlineData("Light")]
+        [InlineData("Dark")]
+        public Task ReviewOutageNeverResubmitsAcceptedWork(string theme) => _wpf.RunAsync(async () =>
+        {
+            using var palette = ExitDialog.UseTheme(theme);
+            using var session = new StudentSession();
+            await session.StartAsync();
+            var student = session.Student;
+            int notifications = 0;
+            session.Server.ResultSubmitted += (_, _) => Interlocked.Increment(ref notifications);
+            bool interrupted = false;
+            student.PropertyChanged += (_, args) =>
+            {
+                if (!interrupted && args.PropertyName == nameof(student.ResultScore) && student.ResultScore.EndsWith('%'))
+                {
+                    interrupted = true;
+                    // StudentSession пропускает форму входа, в которой запускается опрос состояния.
+                    ProgressTimer(student).Start();
+                    session.Server.Stop();
+                }
+            };
+            student.ToggleOptionCommand.Execute(1);
+            student.SubmitCommand.Execute(null);
+            await session.UntilAsync(() => interrupted && !student.Busy);
+            string score = student.ResultScore;
+            Assert.EndsWith("%", score);
+            Assert.False(student.SubmissionPending);
+            Assert.Empty(student.ResultItems);
+            Assert.Contains("Работа принята", student.ResultCorrect);
+            student.RetrySubmissionCommand.Execute(null);
+            session.ResumeListener();
+            await session.UntilAsync(() => student.ResultItems.Count == 3);
+            Assert.Equal(score, student.ResultScore);
+            Assert.True(student.ResultItems[0].IsCorrect);
+            Assert.Equal(1, notifications);
+            using var db = new StorageContext(session.Server.DbPath);
+            Assert.Single(db.Results);
         });
 
         [Fact]
