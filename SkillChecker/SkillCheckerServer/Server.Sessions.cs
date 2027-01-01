@@ -83,7 +83,7 @@ namespace SkillCheckerServer
             {
                 var now = DateTimeOffset.UtcNow;
                 var room = _run;
-                if (room?.Stage == RunStage.Finished && !room.Members.Any(id => room.CanSubmit(id, now)))
+                if (room?.Stage == RunStage.Finished && !room.Members.Any(id => room.CanSubmit(id, now) || _incoming.Values.Contains(id)))
                     room = null;
 
                 int open = _access?.Count ?? 0;
@@ -146,7 +146,7 @@ namespace SkillCheckerServer
                 if (_run?.Stage == RunStage.Finished)
                 {
                     var now = DateTimeOffset.UtcNow;
-                    if (_run.Members.Any(id => _run.CanSubmit(id, now)))
+                    if (_run.Members.Any(id => _run.CanSubmit(id, now) || _incoming.Values.Contains(id)))
                         throw new InvalidOperationException("Сервер принимает последние работы. Подождите до 10 секунд.");
                     SaveRoster();
                     foreach (var item in _reviews)

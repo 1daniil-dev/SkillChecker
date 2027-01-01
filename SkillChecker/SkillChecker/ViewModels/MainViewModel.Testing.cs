@@ -49,7 +49,7 @@ namespace SkillChecker.ViewModels
                 _testTimeMinutes = testResult.TimeMinutes;
                 if (_testTimeMinutes > 0)
                 {
-                    _testEndTime = (_run?.SecondsLeft ?? testResult.SecondsLeft) is int seconds
+                    _testEndTime = (testResult.SecondsLeft ?? _run?.SecondsLeft) is int seconds
                         ? DateTime.Now.AddSeconds(seconds) : DateTime.Now.AddMinutes(_testTimeMinutes);
                     TimerVisibility = Visibility.Visible;
                     UpdateTestTimer();

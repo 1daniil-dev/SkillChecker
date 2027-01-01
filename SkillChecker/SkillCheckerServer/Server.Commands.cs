@@ -24,12 +24,12 @@ namespace SkillCheckerServer
             {
                 ExpireGrants(now);
                 foreach (var entry in _independent)
-                    if (entry.Value.IsExpired(now) || !Monitor.IsRetained(entry.Key, timestamp))
+                    if ((entry.Value.IsExpired(now) || !Monitor.IsRetained(entry.Key, timestamp)) && !_incoming.Values.Contains(entry.Key))
                         _independent.Remove(entry.Key);
             }
         }
 
-        private ProtocolMessage ProcessCommand(ProtocolMessage request, long connection, Guid session)
+        private ProtocolMessage ProcessCommand(ProtocolMessage request, long connection, Guid session, DateTimeOffset receivedAt)
         {
             if (request.Type == ProtocolMessage.Hello || request.Type == ProtocolMessage.Ping)
                 return request.Reply(request.Type, true);
@@ -42,14 +42,21 @@ namespace SkillCheckerServer
                 var attempt = request.Body<SubmissionAttempt>();
                 if (attempt.Id == Guid.Empty || attempt.Work == null)
                     return request.Error("Не указана работа или её идентификатор.");
-                return Submit(request, attempt.Work, connection, session, attempt.Id);
+                return Submit(request, attempt.Work, connection, session, receivedAt, attempt.Id);
             }
 
             if (request.Type == Commands.SubmitAnswers)
-                return Submit(request, request.Body<Submission>(), connection, session);
+                return Submit(request, request.Body<Submission>(), connection, session, receivedAt);
 
             lock (_stateLock)
             {
+                if (request.Type == Commands.Remaining)
+                {
+                    if (Monitor.Find(connection, session) == null ||
+                        !_independent.TryGetValue(session, out var currentAttempt) || currentAttempt.Id != request.Body<Guid>())
+                        return request.Error("Попытка недоступна.");
+                    return request.Reply(Commands.Remaining, currentAttempt.RemainingSeconds(DateTimeOffset.UtcNow) ?? -1);
+                }
                 if (request.Type == Commands.AbandonAttempt)
                 {
                     if (Monitor.Find(connection, session) == null)
@@ -95,6 +102,7 @@ namespace SkillCheckerServer
                     // Старые клиенты не сообщают об отказе при выборе другого теста.
                     if (active.RequiresId) return request.Error("Сначала завершите начатый тест.");
                 }
+                if (request.ResumeOnly) return request.Error("Исходная попытка больше недоступна.");
                 catalog.TryGetValue(testName, out var config);
                 if (!TestSettings.IsValidDuration(config?.TimeMinutes ?? 0))
                     return request.Error("Некорректная длительность теста. Обратитесь к преподавателю.");

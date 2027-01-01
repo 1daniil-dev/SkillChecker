@@ -8,6 +8,8 @@ namespace SkillChecker.Common.Protocol
         private readonly SemaphoreSlim _writer = new(1, 1);
         private readonly Channel<TransferFrame> _acks = Channel.CreateBounded<TransferFrame>(1);
         private volatile TransferFrame? _expected;
+        public Action? OnActivity { get; init; }
+        public Action? OnSubmission { get; init; }
         public DateTimeOffset ReceivedAt { get; private set; }
 
         public async Task SendAsync(ProtocolMessage message, CancellationToken token)
@@ -83,7 +85,9 @@ namespace SkillChecker.Common.Protocol
         {
             var bytes = await ProtocolFramer.ReadBytesAsync(stream, token).ConfigureAwait(false);
             ReceivedAt = DateTimeOffset.UtcNow;
-            return TransferFrame.Decode(bytes);
+            var frame = TransferFrame.Decode(bytes);
+            OnActivity?.Invoke();
+            return frame;
         }
 
         public async Task<ProtocolMessage> ReadAsync(CancellationToken token)
@@ -114,6 +118,8 @@ namespace SkillChecker.Common.Protocol
         private async Task<ProtocolMessage> ReceiveAsync(TransferFrame first, CancellationToken token)
         {
             using var timeout = new TransferTimeout(token);
+            if (first.Kind == FrameKind.Data && first.Command == Commands.SubmitOnce)
+                OnSubmission?.Invoke();
             using var reservation = first.Number > MessageLimits.ControlBytes
                 ? await TransferBudget.Shared.ReceiveAsync(timeout.Token).ConfigureAwait(false) : null;
             if (first.Kind == FrameKind.Data)
@@ -129,6 +135,7 @@ namespace SkillChecker.Common.Protocol
                 timeout.Progress();
             } while (!transfer.Append(await ReadFrameAsync(timeout.Token).ConfigureAwait(false)));
 
+            if (first.Command == Commands.SubmitOnce) OnSubmission?.Invoke();
             var message = transfer.Finish();
             try
             {

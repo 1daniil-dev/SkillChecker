@@ -8,7 +8,10 @@ namespace SkillCheckerServer
     public sealed class LiveMonitor
     {
         private const long RetentionSeconds = 2 * 60 * 60;
-        private sealed record Entry(StudentProgress Progress, long Owner, long Seen, bool Completed, byte[] Token);
+        private sealed record Entry(StudentProgress Progress, long Owner, long Seen, bool Completed, byte[] Token)
+        {
+            public long ProgressAt { get; init; } = Seen;
+        }
 
         private readonly Dictionary<Guid, Entry> _students = new();
         private long _sequence;
@@ -56,6 +59,13 @@ namespace SkillCheckerServer
                     : new Entry(progress, connection, Environment.TickCount64, false, token);
                 return true;
             }
+        }
+
+        internal void Touch(long connection, Guid id)
+        {
+            lock (_students)
+                if (_students.TryGetValue(id, out var item) && item.Owner == connection)
+                    _students[id] = item with { Seen = Environment.TickCount64 };
         }
 
         internal bool IsRetained(Guid id, long timestamp)
@@ -113,7 +123,7 @@ namespace SkillCheckerServer
                         continue;
                     }
                     if (progress.SecondsLeft is int seconds)
-                        progress = progress with { SecondsLeft = Math.Max(0, seconds - (int)elapsed) };
+                        progress = progress with { SecondsLeft = Math.Max(0, seconds - (int)((now - item.ProgressAt) / 1000)) };
                     rows.Add(new LiveStudent(progress, !item.Completed && item.Owner > 0 && elapsed < 12, item.Completed));
                 }
                 return rows;

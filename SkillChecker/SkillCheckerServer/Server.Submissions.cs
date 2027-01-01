@@ -8,7 +8,7 @@ namespace SkillCheckerServer
     public partial class Server
     {
         private ProtocolMessage Submit(ProtocolMessage request, Submission data, long connection, Guid session,
-            Guid? submissionId = null)
+            DateTimeOffset receivedAt, Guid? submissionId = null)
         {
             if (string.IsNullOrWhiteSpace(data.StudentName) || string.IsNullOrWhiteSpace(data.Group) ||
                 string.IsNullOrWhiteSpace(data.TestName) || data.Answers == null || data.TextAnswers == null)
@@ -48,7 +48,7 @@ namespace SkillCheckerServer
                 }
                 else
                 {
-                    var error = ValidateSubmission(data, session, out var questions, out var versionId);
+                    var error = ValidateSubmission(data, session, receivedAt, out var questions, out var versionId);
                     if (error != null) return request.Error(error);
 
                     if (versionId is null or <= 0) return request.Error("Версия теста недоступна.");
@@ -104,7 +104,7 @@ namespace SkillCheckerServer
             return new Grade(result.Score, result.CorrectAnswers, graded);
         }
 
-        private string? ValidateSubmission(Submission data, Guid session, out List<Question> questions, out int? versionId)
+        private string? ValidateSubmission(Submission data, Guid session, DateTimeOffset receivedAt, out List<Question> questions, out int? versionId)
         {
             versionId = null;
             questions = new List<Question>();
@@ -112,7 +112,7 @@ namespace SkillCheckerServer
             if (data.RunId.HasValue)
             {
                 if (_run == null || _run.Id != data.RunId || _run.Options.Test != data.TestName ||
-                    !_run.CanSubmit(session, DateTimeOffset.UtcNow))
+                    !_run.CanSubmit(session, receivedAt))
                     return "Приём работы закрыт.";
                 questions = _runQuestions;
                 versionId = RunVersionId;
@@ -121,7 +121,7 @@ namespace SkillCheckerServer
             {
                 if (attempt.RequiresId ? data.AttemptId != attempt.Id : data.AttemptId.HasValue)
                     return "Работа относится к другой попытке.";
-                if (attempt.IsExpired(DateTimeOffset.UtcNow))
+                if (attempt.IsExpired(receivedAt))
                 {
                     _independent.Remove(session);
                     return "Время приёма работы истекло.";

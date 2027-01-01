@@ -85,7 +85,36 @@ namespace SkillChecker.Services
         public async Task<TestQuestionsResult> GetTestQuestionsAsync(string name, Guid? runId = null)
         {
             object selection = runId.HasValue ? new SessionTest(runId.Value, name) : new IndependentTest(name);
-            var content = await Client.RequestAsync<TestContent>(Cmd.GetTest, selection, Cmd.TestData);
+            var client = Client;
+            long started = Environment.TickCount64;
+            TestContent content;
+            try
+            {
+                content = await client.RequestAsync<TestContent>(Cmd.GetTest, selection, Cmd.TestData);
+            }
+            catch (Exception ex) when (client.UseTransfers && client == _client &&
+                ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or TimeoutException)
+            {
+                if (!runId.HasValue) selection = new IndependentTest(name, ResumeOnly: true);
+                content = await client.RequestAsync<TestContent>(Cmd.GetTest, selection, Cmd.TestData);
+            }
+
+            if (client.UseTransfers && !content.WaitUntil.HasValue && Environment.TickCount64 - started >= 1000)
+            {
+                if (runId.HasValue)
+                {
+                    var room = await client.RequestAsync<SessionReply>(RunState.Command, runId.Value, RunState.Command);
+                    if (room.State?.Id != runId || room.State.Stage != RunStage.Running)
+                        throw new ServerReplyException("Тестирование завершено.");
+                    content = content with { SecondsLeft = room.State.SecondsLeft };
+                }
+                else if (content.AttemptId is Guid id)
+                {
+                    int left = await client.RequestAsync<int>(Cmd.Remaining, id, Cmd.Remaining);
+                    content = content with { SecondsLeft = left < 0 ? null : left };
+                }
+                if (content.SecondsLeft == 0) throw new ServerReplyException("Время тестирования истекло.");
+            }
             SupportsSubmissionRecovery = content.SupportsSubmissionRecovery;
             var result = new TestQuestionsResult
             {
